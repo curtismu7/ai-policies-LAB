@@ -115,7 +115,7 @@ describe("shell", () => {
     await click("step-2"); // a person's decision on the approval: a lab action, not a call to the gateway
     expect(screen.queryByTestId("gateway-trace")).toBeNull();
   });
-  it("Live switches the banner, keeps the mode chip in step, and Mock stays read-only", async () => {
+  it("Live switches the modal and the mode chip together, and Mock stays read-only", async () => {
     await mount(); await live();
     expect(screen.getByTestId("mode")).toHaveTextContent(/^Live$/);
     await tab("Policies"); expect((await screen.findByTestId("save-users", {}, T))).toBeEnabled();
@@ -124,7 +124,7 @@ describe("shell", () => {
     expect(screen.getByTestId("edit-users")).toHaveAttribute("readonly");
   });
   it("presenter mode (P, Esc) shows the talk track, and the old banner is not there to keep", async () => {
-    await mount(); await userEvent.keyboard("p");
+    await mount(); fireEvent.click(await screen.findByTestId("mode-modal-ok")); await userEvent.keyboard("p"); // the open modal owns the keyboard: close it first
     await waitFor(() => expect(screen.getByTestId("presenter-say")).toBeInTheDocument());
     expect(screen.queryByTestId("banner")).toBeNull();
     await userEvent.keyboard("{Escape}"); await waitFor(() => expect(screen.queryByTestId("presenter-say")).toBeNull());
@@ -243,18 +243,26 @@ describe("Real-or-mock modal", () => {
     cleanup(); await mount(); // the same browser session: not shown again
     expect(screen.queryByTestId("mode-modal")).toBeNull();
   });
-  it("is MOCK until the server says which mode it holds, then REAL (Live), even after the first modal was dismissed; the REAL line says what stays simulated", async () => {
+  it("shows nothing until the server says which mode it holds, then REAL (Live), never a wrong MOCK first; the REAL line says what stays simulated", async () => {
     await realFetch(`${base}/api/mode`, { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ source: "real" }) });
     delay = (u) => (u.endsWith("/api/info") ? 600 : 0);
     render(<App />);
-    expect((await screen.findByTestId("mode-modal")).getAttribute("data-mode")).toBe("mock");
-    fireEvent.click(screen.getByTestId("mode-modal-ok"));
+    await new Promise((r) => setTimeout(r, 200)); // /api/info is still in flight
+    expect(screen.queryByTestId("mode-modal")).toBeNull();
     await waitFor(() => expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real"), T);
     expect(screen.getByTestId("mode-modal")).toHaveTextContent(/REAL/);
     expect(screen.getByTestId("mode-modal")).toHaveTextContent(/still a simulation/);
+    expect(screen.getByTestId("mode-modal")).toHaveTextContent(/only real call is the optional Privilege gateway check/);
     expect(screen.getByTestId("mode-modal")).toHaveTextContent(/UNVERIFIED on our tenant/);
     fireEvent.click(screen.getByTestId("mode-modal-ok"));
     await screen.findByTestId("run-hold", {}, T); await settle();
+  });
+  it("shows nothing when /api/info fails (no wrong MOCK on a lab that may be Real)", async () => {
+    override = (u) => (u.includes("/api/info") ? new Response(JSON.stringify({ error: "down" }), { status: 500, headers: { "content-type": "application/json" } }) : null);
+    render(<App />);
+    await new Promise((r) => setTimeout(r, 600));
+    expect(screen.queryByTestId("mode-modal")).toBeNull();
+    expect(screen.queryByTestId("banner")).toBeNull();
   });
   it("switching Mock to Live shows REAL once, and back to Mock does not show the dismissed MOCK again", async () => {
     await mount();

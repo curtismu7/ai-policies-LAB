@@ -30,10 +30,10 @@ export const TABS = [
   { id: "talk", label: "Talk track" },
 ];
 // The Real-or-mock modal's lines (it replaced the simulation banner). The lab calls its Real mode "Live". The lab's own engine decides in both modes, and every
-// product claim stays "Ping release claim, UNVERIFIED on our tenant". Until the server answers which mode it holds (or if that fails) the modal says MOCK.
+// product claim stays "Ping release claim, UNVERIFIED on our tenant". Until the server has answered which mode it holds (and if that fails) the modal shows nothing (mode null).
 const MODE_LINES = {
   mock: "Everything here is simulated: tables generated from the lab's own evaluation engine, read-only, with no real gateway, identity provider, chat tool, ticket system or tenant touched. Every product claim is a Ping release claim, UNVERIFIED on our tenant (release 2026-11-02). The rule formats, claim names and canonical hash are the lab's own.",
-  real: "Live: the lab's own local engine, still a simulation, evaluates your calls against real RS256 tokens you mint here (a throwaway key, loopback only). The one real call is the Privilege gateway card; every product claim is still a Ping release claim, UNVERIFIED on our tenant.",
+  real: "Live: the lab's own local engine, still a simulation, evaluates your calls against RS256 tokens you mint here (signed with a throwaway key, loopback only; not a credential for anything). The only real call is the optional Privilege gateway check, made when its settings are present; every product claim is still a Ping release claim, UNVERIFIED on our tenant.",
 };
 // The tabs that run or show the engine: the run panel (rule 27) and the last action sit under them, not under the diagram or the talk track.
 const WORKING_TABS = ["evaluate", "policies", "approvals", "where", "closed"];
@@ -80,7 +80,9 @@ export default function App() {
   const ev = useEvaluator(lab);
   const presets = useMemo(() => (story ? buildPresets(story.cast) : []), [story]);
 
-  useEffect(() => { getJson("/api/info").then((i) => setModeState((m) => m || i.mode || i.source), () => setModeState((m) => m || "mock")); }, []);
+  // `known` is true only once the server has said which mode it holds (or a switch succeeded): until then, and when /api/info fails, the modal shows nothing.
+  const [known, setKnown] = useState(false);
+  useEffect(() => { getJson("/api/info").then((i) => { setModeState((m) => m || i.mode || i.source); setKnown(true); }, () => setModeState((m) => m || "mock")); }, []);
   useEffect(() => {
     let live = true; // a late story for a vertical the visitor has already left is dropped
     getJson(`/api/story?vertical=${encodeURIComponent(vertical)}`).then((j) => { if (live) { setStory(j); setError(null); } }, (e) => { if (live) setError(e.message); });
@@ -100,7 +102,7 @@ export default function App() {
     const r = await postJson("/api/mode", { source: m === "live" ? "real" : "mock" });
     if (!r.ok) { setModeError(r.body?.detail || r.body?.error || `HTTP ${r.status}`); return; }
     if (m === "live" && mode !== "live") setCheck({ phase: "checking" }); // entering Real mounts the gateway card, which runs a new check
-    setModeState(r.body?.mode || m);
+    setModeState(r.body?.mode || m); setKnown(true);
     await lab.reload();
   };
   const select = (id) => { setTab(id); try { window.history.replaceState(null, "", `#${id}`); } catch { /* ignore */ } };
@@ -183,7 +185,7 @@ export default function App() {
           )}
         </div>
       </main>
-      <ModeModal mode={mode === "live" ? "real" : "mock"} lines={MODE_LINES} storageKey="aip-mode" />
+      <ModeModal mode={!known || !mode ? null : mode === "live" ? "real" : "mock"} lines={MODE_LINES} storageKey="aip-mode" />
     </div>
   );
 }
