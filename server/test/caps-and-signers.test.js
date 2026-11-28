@@ -35,7 +35,7 @@ test('S5 over HTTP: the refused decision is a 409 workspace_full and the state k
     assert.equal((await dec(C.castApprover)).status, 200);
     const r = await dec(C.castApprover2);
     assert.equal(r.status, 409); assert.equal((await r.json()).error, 'workspace_full');
-    const st = await (await get(url, '/api/state?mode=live')).json();
+    const st = await (await get(url, '/api/state?mode=live&vertical=finance')).json();
     assert.equal(st.state.audit.length, 500); assert.equal(st.state.counts.audit, 500);
   });
 });

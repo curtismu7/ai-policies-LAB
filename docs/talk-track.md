@@ -6,7 +6,7 @@
 
 ## Start with the problem
 
-Once an agent can act rather than answer, authorization says only the name of a tool, and the risk sits in the amount, the counterparty, the destination and the hour. No control today addresses it. (Ping's challenge text, slide 52. Fabrikam Bank sees this the first time payments-agent can change a payee.)
+Once an agent can act rather than answer, authorization says only the name of a tool, and the risk sits in the amount, the counterparty, the destination and the hour. No control today addresses it. (Ping's challenge text, slide 52. AirGuard Airlines sees this the first time rebooking-specialist can call request_rebooking.)
 
 ## Two independent controls
 
@@ -14,19 +14,19 @@ Which caller may reach what, and whether this particular call needs a person. Fo
 
 ## Four layers, in order
 
-On the Evaluate tab press "Four layers, one at a time". Surface first: derived from the route, and the identity caps the key, so reporting-agent's key cannot reach the model surface even though it claims it. Then the application and the claims its token must carry, then the scope the verified token must hold for the tool (a header that claims it is ignored), then the person behind the agent, who must resolve to a real user.
+On the Evaluate tab press "Four layers, one at a time". Surface first: derived from the route, and the identity caps the key, so ops-report-agent's key cannot reach the model surface even though it claims it. Then the application and the claims its token must carry, then the scope the verified token must hold for the tool (a header that claims it is ignored), then the person behind the agent, who must resolve to a real user.
 
 ## The third outcome: hold for a person
 
-Policy is asked two questions: may this proceed attended, may it proceed unattended. Allow then deny means hold. a payee change is held: the call is refused at once with a reason, a reference and an expiry. Nothing is held open. An approver signs, the agent retries, and the call proceeds.
+Policy is asked two questions: may this proceed attended, may it proceed unattended. Allow then deny means hold. a rebooking onto another itinerary is held: the call is refused at once with a reason, a reference and an expiry. Nothing is held open. An approver signs, the agent retries, and the call proceeds.
 
 ## Bound, single-use, not a bypass
 
-The approval is bound to the exact call: a canonical hash of method, target and arguments. Same arguments in a different key order proceed; different arguments need a new approval; the same approval replayed is refused. maya.chen cannot approve their own call, sam.jones lacks the role, and a password sign-in is too weak when the rule asks for a push approval. The grant is an input to the next evaluation: it lifts a hold and nothing above it.
+The approval is bound to the exact call: a canonical hash of method, target and arguments. Same arguments in a different key order proceed; different arguments need a new approval; the same approval replayed is refused. emma.hartley cannot approve their own call, dana.olsen lacks the role, and a password sign-in is too weak when the rule asks for a push approval. The grant is an input to the next evaluation: it lifts a hold and nothing above it.
 
 ## Or a fixed period, with more than one approver
 
-a payment above the limit asks for two approvers at a hardware-key level, for a fixed period. A second signature from the same person counts once. While the period runs, calls to the tool proceed; when the lab clock passes it, the next call is held again.
+a refund above the limit asks for two approvers at a hardware-key level, for a fixed period. A second signature from the same person counts once. While the period runs, calls to the tool proceed; when the lab clock passes it, the next call is held again.
 
 ## A hard denial is not a hold
 
@@ -50,10 +50,10 @@ This is a simulation of Ping's release claims, which are unverified on our tenan
 
 ## The scripted scenarios (Mock mode)
 
-1. **Four layers, one at a time.** Four scope checks run in order, and each stops the call on its own. reporting-agent's key claims the model surface, but its identity does not hold it. Then an application reporting-agent was never given, then a claim the application needs, then a scope the token lacks (a header that claims the scope is ignored), then a person who cannot be identified. The last call passes every layer.
-2. **Hold for a human, sign, retry.** a payee change is allowed attended and refused unattended, so the call is held: it is refused at once with a reference and an expiry, nothing stays open. Wrong approvers are refused (the requester, a missing role, too weak a sign-in), one signs, the agent retries and proceeds. The same approval cannot be replayed, and changed arguments need a new one.
-3. **A hard denial no approval can lift.** close_account is refused in the attended form, so it is a hard denial, not a hold: there is no approval path. Even a valid, signed approval for another call changes nothing.
-4. **A fixed period, two approvers.** a payment above the limit is held, and the approval is for a fixed period instead of one exact call: two different approvers at a hardware-key level (a duplicate counts once). While the period runs, calls to that tool proceed; when it ends, the next one is held again.
+1. **Four layers, one at a time.** Four scope checks run in order, and each stops the call on its own. ops-report-agent's key claims the model surface, but its identity does not hold it. Then an application ops-report-agent was never given, then a claim the application needs, then a scope the token lacks (a header that claims the scope is ignored), then a person who cannot be identified. The last call passes every layer.
+2. **Hold for a human, sign, retry.** a rebooking onto another itinerary is allowed attended and refused unattended, so the call is held: it is refused at once with a reference and an expiry, nothing stays open. Wrong approvers are refused (the requester, a missing role, too weak a sign-in), one signs, the agent retries and proceeds. The same approval cannot be replayed, and changed arguments need a new one.
+3. **A hard denial no approval can lift.** cancel_booking is refused in the attended form, so it is a hard denial, not a hold: there is no approval path. Even a valid, signed approval for another call changes nothing.
+4. **A fixed period, two approvers.** a refund above the limit is held, and the approval is for a fixed period instead of one exact call: two different approvers at a hardware-key level (a duplicate counts once). While the period runs, calls to that tool proceed; when it ends, the next one is held again.
 5. **Where it can run: findings cannot hold.** Rules that read inspection findings run only after the request has been examined or after the reply has come back. The choice there is refuse the call or withhold the result. Neither can pause for a person, and a rule that tries is refused when saved.
 6. **Fail closed.** An evaluation error denies. An argument of the wrong type denies. A tampered token denies. A rule naming something that does not exist is refused when saved, and anything that slips past is handled safely (a lab reading of a partly-cut-off deck line, not the deck's words).
 

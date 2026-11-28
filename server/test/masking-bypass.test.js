@@ -47,7 +47,7 @@ test('every invisible character interleaved into every credential shape, typed i
         const texts = await sweep(url, interleave(s.raw, ch), g);
         const bad = texts.filter((t) => unhide(t).includes(s.probe));
         assert.equal(bad.length, 0, `${s.name} with U+${ch.codePointAt(0).toString(16)} leaked: ${bad.map((x) => x.slice(0, 160)).join(' | ')}`);
-        const state = await (await get(url, '/api/state?mode=live')).text();
+        const state = await (await get(url, '/api/state?mode=live&vertical=finance')).text();
         assert.ok(!unhide(state).includes(s.probe), `${s.name} with U+${ch.codePointAt(0).toString(16)}: in the state afterwards`);
       }
     } finally { process.stdout.write = realOut; process.stderr.write = realErr; }
@@ -65,7 +65,7 @@ test('percent-encoded credentials (plain, once, twice) typed into every field of
       const texts = await sweep(url, v, g);
       const bad = texts.filter((t) => unhide(t).includes(s.probe));
       assert.equal(bad.length, 0, `${s.name} encoded ${times}x leaked: ${bad.map((x) => x.slice(0, 160)).join(' | ')}`);
-      assert.ok(!unhide(await (await get(url, '/api/state?mode=live')).text()).includes(s.probe), `${s.name} ${times}x in the state`);
+      assert.ok(!unhide(await (await get(url, '/api/state?mode=live&vertical=finance')).text()).includes(s.probe), `${s.name} ${times}x in the state`);
     }
   });
 });
@@ -121,7 +121,7 @@ test('keyed secrets typed as ARGUMENTS (object and text), as a held call, as a r
       texts.push(await (await post(url, '/api/token', live({ token: { claims: { note: text } } }))).text());
       texts.push(await (await post(url, '/api/canonicalize', { argumentsText: asObject ? text : JSON.stringify({ a: text }) })).text());
       texts.push(await (await post(url, '/api/approvals/apr-0001/decision', live({ decision: { approver: C.castApprover, decision: 'approve', authLevel: 2, comment: text } }))).text());
-      texts.push(await (await get(url, '/api/state?mode=live')).text());
+      texts.push(await (await get(url, '/api/state?mode=live&vertical=finance')).text());
       const bad = texts.filter((t) => unhide(t).includes(probe));
       assert.equal(bad.length, 0, `${text}: ${bad.map((x) => x.slice(0, 200)).join(' | ')}`);
       const eng = workspaces.peek('default', 'finance');
@@ -137,7 +137,7 @@ test('the approval summary of a held call never stores a value, whatever the arg
       const g2 = await mintGood(url);
       const r = await (await post(url, '/api/evaluate', live({ request: { route: `/mcp/${C.castApp}`, tool: C.castToolHold, arguments: args, token: g2 } }))).json();
       assert.equal(r.result.outcome, 'hold');
-      const st = await (await get(url, '/api/state?mode=live')).text();
+      const st = await (await get(url, '/api/state?mode=live&vertical=finance')).text();
       for (const v of ['hunter2hunter2', 'zq81xkzq', 'plain-unique-value-55', 'plain-unique-value-66']) assert.ok(!st.includes(v), v);
       assert.match(JSON.parse(st).state.approvals[0].summary, /^change_payee on payments: arguments .*; call hash [0-9a-f]{16}$/);
     }

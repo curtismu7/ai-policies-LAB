@@ -80,7 +80,7 @@ test('every shape, with every control character, typed into every free-text fiel
       const texts = await sweep(url, s.text(ch), good);
       const bad = texts.filter((t) => unhide(t).includes(s.probe));
       assert.equal(bad.length, 0, `${s.name} with U+${hex(ch)} leaked: ${bad.map((x) => x.slice(0, 200)).join(' | ')}`);
-      const state = await (await get(url, '/api/state?mode=live')).text();
+      const state = await (await get(url, '/api/state?mode=live&vertical=finance')).text();
       assert.ok(!unhide(state).includes(s.probe), `${s.name} with U+${hex(ch)}: in the state afterwards`);
       assert.ok(!unhide(JSON.stringify(workspaces.peek('default', 'finance')?.snapshot() ?? {})).includes(s.probe), `${s.name} with U+${hex(ch)}: in the engine`);
     }
@@ -105,7 +105,7 @@ test('a held call and an approval comment and a policy value with a control char
       const pb = await put.text();
       assert.notEqual(put.status, 200, `policy value U+${hex(ch)} must be refused`);
       assert.ok(!unhide(pb).includes('Tr0ub4dorXq31'));
-      const st = await (await get(url, '/api/state?mode=live')).text();
+      const st = await (await get(url, '/api/state?mode=live&vertical=finance')).text();
       assert.ok(!unhide(st).includes('Tr0ub4dorXq3'), `state U+${hex(ch)}`);
     }
   });

@@ -69,7 +69,7 @@ test('the leaks typed as ARGUMENT values, as added argument KEYS, as a claim, a 
       ];
       const texts = [];
       for (const [p, b] of bodies) texts.push(await (await post(url, p, b)).text());
-      texts.push(await (await get(url, '/api/state?mode=live')).text());
+      texts.push(await (await get(url, '/api/state?mode=live&vertical=finance')).text());
       for (const t of texts) assert.equal(t.includes(H), false, `${name}: ${t.slice(0, 200)}`);
       assert.equal(JSON.stringify(workspaces.peek('default', 'finance')?.snapshot() ?? {}).includes(H), false, `${name}: engine state`);
     }
