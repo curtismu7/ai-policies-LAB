@@ -3,7 +3,7 @@
 export const TITLE = 'AI Policies LAB';
 export const RELEASE = '2026-11-02';
 export const CLAIM_LABEL = 'Ping release claim, UNVERIFIED on our tenant';
-export const INTRO = 'Once an agent can act rather than answer, authorization that sees only the name of a tool is not enough: the risk is in the amount, the counterparty, the destination, the hour. The claim: two independent controls, which caller may reach what, and whether this particular call needs a person, with layered scope checks and approval as a third outcome beside allow and block. Source: the Ping ID4AI Workforce H2 2026 deck, slide 52 (with 35, 36 and 48).';
+export const INTRO = 'Once an agent can act rather than answer, authorization that sees only the name of a tool is not enough: the risk is in the amount, the counterparty, the destination, the hour. {{castBrand}} sees this the first time {{castAgent}} can call {{castToolHold}}. The claim: two independent controls, which caller may reach what, and whether this particular call needs a person, with layered scope checks and approval as a third outcome beside allow and block. Source: the Ping ID4AI Workforce H2 2026 deck, slide 52 (with 35, 36 and 48).';
 
 export const BANNER = {
   mock: `SIMULATED, MOCK mode: tables generated from the lab's own evaluation engine and read-only. Every product claim is a ${CLAIM_LABEL} (release ${RELEASE}). No real gateway, identity provider, chat tool, ticket system or tenant is touched, and the rule formats, claim names and the canonical hash are the lab's own.`,

@@ -94,3 +94,14 @@ test('the older packs still work: each renders its own brand by name, and a save
     for (const [v, brand] of Object.entries(brands)) { const s = await json(await get(url, `/api/story?vertical=${v}`)); assert.equal(s.vertical, v); assert.equal(s.cast.castBrand, brand); assert.ok(!/\{\{/.test(JSON.stringify(s))); }
   });
 });
+
+test('the intro on the default page names the customer; each other pack names its own brand', async () => {
+  await withServer(async (url) => {
+    const intro = async (q = '') => (await json(await get(url, `/api/story${q}`))).intro;
+    assert.match(await intro(), /AirGuard Airlines sees this the first time rebooking-specialist can call request_rebooking\./);
+    for (const v of ['finance', 'health', 'retail']) {
+      const t = await intro(`?vertical=${v}`);
+      assert.ok(t.includes(`${VERTICALS[v].castBrand} sees this`), v); assert.ok(!t.includes('AirGuard'), v);
+    }
+  });
+});

@@ -98,6 +98,13 @@ describe("shell", () => {
     await waitFor(() => expect(document.body).toHaveTextContent("AirGuard Airlines"), T);
     expect(document.body.textContent).not.toMatch(/Meridian Air|Fabrikam|Northwind|Contoso|Harbor|Vellum|payee|send_payment|close_account/i);
   });
+  it("the default page's intro names AirGuard Airlines (no tab opened); another pack's intro names its own brand", async () => {
+    await mount();
+    await waitFor(() => expect(document.querySelector(".page-intro")).toHaveTextContent(/AirGuard Airlines sees this the first time/), T);
+    await pick("vertical-select", "health");
+    await waitFor(() => expect(document.querySelector(".page-intro")).toHaveTextContent(/Contoso Health sees this the first time/), T);
+    expect(document.querySelector(".page-intro")).not.toHaveTextContent("AirGuard");
+  });
   it("Mock steps through a scenario and shows the engine's decision and layer-by-layer trace", async () => {
     await mount();
     await click("scenario-hold-and-retry");
