@@ -32,8 +32,8 @@ export const TABS = [
 // The Real-or-mock modal's lines (it replaced the simulation banner). The lab calls its Real mode "Live". The lab's own engine decides in both modes, and every
 // product claim stays "Ping release claim, UNVERIFIED on our tenant". Until the server has answered which mode it holds (and if that fails) the modal shows nothing (mode null).
 const MODE_LINES = {
-  mock: "Everything here is simulated: tables generated from the lab's own evaluation engine, read-only, with no real gateway, identity provider, chat tool, ticket system or tenant touched. Every product claim is a Ping release claim, UNVERIFIED on our tenant (release 2026-11-02). The rule formats, claim names and canonical hash are the lab's own.",
-  real: "Live: the lab's own local engine, still a simulation, evaluates your calls against RS256 tokens you mint here (signed with a throwaway key, loopback only; not a credential for anything). The only real call is the optional Privilege gateway check, made when its settings are present; every product claim is still a Ping release claim, UNVERIFIED on our tenant.",
+  mock: "Everything here is simulated: tables from the lab's own evaluation engine, read-only, with no real gateway, identity provider, chat tool, ticket system or tenant touched. Every product claim is a Ping release claim, UNVERIFIED on our tenant (release 2026-11-02); rule formats and hashes are the lab's own.",
+  real: "Live: the lab's own local engine, still a simulation, evaluates your calls against RS256 tokens you mint here (throwaway key, loopback only). The only real call is the optional Privilege gateway check, made when its settings are present; every product claim is still a Ping release claim, UNVERIFIED on our tenant.",
 };
 // The tabs that run or show the engine: the run panel (rule 27) and the last action sit under them, not under the diagram or the talk track.
 const WORKING_TABS = ["evaluate", "policies", "approvals", "where", "closed"];
