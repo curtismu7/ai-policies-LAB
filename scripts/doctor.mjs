@@ -25,8 +25,8 @@ try {
   const { server, url } = await startHttpServer({ port: 0, host: '127.0.0.1', app: createApp({ health, runLog: createRunLog({ write: () => {} }) }) });
   try {
     const base = url.replace(/\/$/, ''); const h = { 'content-type': 'application/json', origin: base, 'x-workspace': 'doctor' };
-    const post = async (p, b) => { const r = await fetch(base + p, { method: 'POST', headers: h, body: JSON.stringify({ mode: 'live', vertical: 'finance', ...b }) }); return { status: r.status, body: await r.json() }; };
-    const cast = (await (await fetch(`${base}/api/story?vertical=finance`)).json()).cast;
+    const post = async (p, b) => { const r = await fetch(base + p, { method: 'POST', headers: h, body: JSON.stringify({ mode: 'live', vertical: 'airlines', ...b }) }); return { status: r.status, body: await r.json() }; };
+    const cast = (await (await fetch(`${base}/api/story?vertical=airlines`)).json()).cast;
     const minted = await post('/api/token', { token: { claims: { sub: cast.castAgent, surfaces: ['tool'], scope: `${cast.castApp}:write`, department: cast.castDept, end_user: cast.castUser } } });
     const request = { route: `/mcp/${cast.castApp}`, tool: cast.castToolHold, arguments: { record: cast.castRecord, newValue: cast.castNewValue }, token: minted.body.result?.labToken };
     const first = await post('/api/evaluate', { request });

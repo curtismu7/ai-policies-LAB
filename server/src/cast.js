@@ -1,5 +1,5 @@
 // {{token}} templating for the story, policy and catalog data. customer.config.json (optional, git-ignored) overrides brand, host and the first user.
-// Tokens are filled from one of three vertical packs. A test fails on any token a pack does not define.
+// Tokens are filled from one of four vertical packs (airlines is the default). A test fails on any token a pack does not define.
 // Every person, agent, repository, role and host in a pack is synthetic: only .example hosts, no real company, tenant or account.
 import fs from 'node:fs';
 import { scanHosts } from './safety.js';
@@ -9,6 +9,16 @@ const MAX_CAST = 40;
 const ID = /^[a-z0-9.-]{1,40}$/;
 
 export const VERTICALS = {
+  airlines: {
+    castBrand: 'AirGuard Airlines', castHost: 'airguard', castDept: 'operations',
+    castUser: 'emma.hartley', castUser2: 'noah.reyes', castApprover: 'priya.nair', castApprover2: 'grace.okafor', castSecurity: 'dana.olsen',
+    castAgent: 'rebooking-specialist', castAgent2: 'ops-report-agent', castAgent3: 'passenger-chat-agent',
+    castRoleApprover: 'refund-supervisor', castRoleSecurity: 'security-officer',
+    castApp: 'bookings', castApp2: 'ops-reports', castModelApp: 'travel-llm', castPeerApp: 'loyalty-reconciler',
+    castToolRead: 'get_itinerary', castToolWrite: 'issue_refund', castToolHold: 'request_rebooking', castToolHard: 'cancel_booking', castToolList: 'list_disruptions',
+    castRecord: 'booking-1042', castNewValue: 'flight-9917', castLimit: '10,000',
+    castChange: 'a rebooking onto another itinerary', castAction: 'a refund above the limit',
+  },
   finance: {
     castBrand: 'Fabrikam Bank', castHost: 'fabrikam', castDept: 'finance',
     castUser: 'maya.chen', castUser2: 'omar.reyes', castApprover: 'priya.nair', castApprover2: 'lee.park', castSecurity: 'sam.jones',
@@ -41,7 +51,7 @@ export const VERTICALS = {
   },
 };
 
-export const DEFAULT_VERTICAL = 'finance';
+export const DEFAULT_VERTICAL = 'airlines';
 export const DEFAULT_CAST = VERTICALS[DEFAULT_VERTICAL];
 
 export const unfilled = (text, cast) => [...String(text).matchAll(TOKEN)].map((m) => m[1]).filter((k) => !Object.hasOwn(cast, k));

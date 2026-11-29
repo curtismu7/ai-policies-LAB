@@ -11,8 +11,8 @@ import { defaultPolicy } from '../src/policies.js';
 import { scenarioList } from '../src/scenarios.js';
 import { scanHosts } from '../src/safety.js';
 
-test('three vertical packs; every pack defines every token of every story text, diagram, catalog name, policy and scenario (a test fails on an undefined token)', () => {
-  assert.deepEqual(Object.keys(VERTICALS), ['finance', 'health', 'retail']);
+test('four vertical packs (airlines is the default); every pack defines every token of every story text, diagram, catalog name, policy and scenario (a test fails on an undefined token)', () => {
+  assert.deepEqual(Object.keys(VERTICALS), ['airlines', 'finance', 'health', 'retail']);
   const text = JSON.stringify([rawStory(), DIAGRAM_NAMES.map((n) => rawDiagram(n))]);
   for (const [v, cast] of Object.entries(VERTICALS)) {
     assert.deepEqual(unfilled(text, cast), [], v);
@@ -24,10 +24,10 @@ test('three vertical packs; every pack defines every token of every story text, 
 test('an undefined token is reported and left visible, never replaced with something', () => {
   assert.deepEqual(unfilled('hello {{castBrand}} {{nope}} {{__proto__}} {{constructor}}', DEFAULT_CAST), ['nope', '__proto__', 'constructor']);
   assert.equal(fill('{{nope}} {{constructor}}', DEFAULT_CAST), '{{nope}} {{constructor}}');
-  assert.equal(fill('{{castBrand}}', DEFAULT_CAST), 'Fabrikam Bank');
+  assert.equal(fill('{{castBrand}}', DEFAULT_CAST), 'AirGuard Airlines');
 });
 test('fillDeep fills nested text and survives a deep structure', () => {
-  assert.deepEqual(fillDeep({ a: ['{{castHost}}', { b: '{{castBrand}}' }], n: 3 }, DEFAULT_CAST), { a: ['fabrikam', { b: 'Fabrikam Bank' }], n: 3 });
+  assert.deepEqual(fillDeep({ a: ['{{castHost}}', { b: '{{castBrand}}' }], n: 3 }, DEFAULT_CAST), { a: ['airguard', { b: 'AirGuard Airlines' }], n: 3 });
   let deep = { v: '{{castBrand}}' }; for (let i = 0; i < 50000; i++) deep = { d: deep };
   assert.doesNotThrow(() => fillDeep(deep, DEFAULT_CAST));
 });
@@ -48,7 +48,7 @@ test('the packs are synthetic: only .example hosts, no email, no real company', 
 });
 test('verticalFrom only accepts a known pack, including against object-key tricks', () => {
   assert.equal(verticalFrom('health'), 'health');
-  for (const bad of ['__proto__', 'constructor', 'toString', 'hasOwnProperty', undefined, null, 5, ['health'], {}, '']) assert.equal(verticalFrom(bad), 'finance');
+  for (const bad of ['__proto__', 'constructor', 'toString', 'hasOwnProperty', undefined, null, 5, ['health'], {}, '']) assert.equal(verticalFrom(bad), 'airlines');
 });
 test('customer.config.json: brand, host and the first user only; bad values are ignored', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aip-cast-')); const f = path.join(dir, 'customer.config.json');

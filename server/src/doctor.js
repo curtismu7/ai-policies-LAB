@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { assertBindAllowed, bindHost, portProblem, scanHosts, scanKeys, DEFAULT_PORT, PORT_MIN, PORT_MAX } from './safety.js';
 import { netguardSelfTest } from './netguard.js';
-import { VERTICALS, unfilled } from './cast.js';
+import { DEFAULT_CAST, DEFAULT_VERTICAL, VERTICALS, unfilled } from './cast.js';
 import { buildStory, rawStory } from './story.js';
 import { Engine } from './engine.js';
 import { EXPECTED, buildMockTable, runScenario, scenarioList } from './scenarios.js';
@@ -69,7 +69,7 @@ export async function runChecks({ env = process.env, table = MOCK_TABLE } = {}) 
 
   const raw = rawStory();
   const text = JSON.stringify(raw);
-  const holes = unfilled(text, VERTICALS.finance);
+  const holes = unfilled(text, DEFAULT_CAST);
   add('story-tokens', holes.length ? 'fail' : 'pass', holes.length ? `unfilled {{tokens}}: ${[...new Set(holes)].join(', ')}` : 'every {{cast}} token is filled');
   const badVert = Object.entries(VERTICALS).filter(([, v2]) => unfilled(text, v2).length).map(([k]) => k);
   add('verticals', badVert.length ? 'fail' : 'pass', badVert.length ? `verticals missing a token: ${badVert.join(', ')}` : `${Object.keys(VERTICALS).length} vertical packs fill every token`);
@@ -79,12 +79,12 @@ export async function runChecks({ env = process.env, table = MOCK_TABLE } = {}) 
   const keys = scanKeys(filled);
   const creds = looksLikeCredential(filled.replace(/"hash":"[0-9a-f]{64}"/g, '')); // a call hash is 64 hex characters on purpose
   add('story-keys', keys.length || creds ? 'fail' : 'pass', keys.length || creds ? 'credential-shaped text in the story data' : 'no credential-shaped value anywhere in the story data');
-  const story = buildStory(VERTICALS.finance, 'finance');
+  const story = buildStory(DEFAULT_CAST, DEFAULT_VERTICAL);
   add('masking', JSON.stringify(maskProse(story)) === JSON.stringify(story) ? 'pass' : 'fail', 'the response mask leaves the story untouched (it only changes credential-shaped values)');
   add('mock-masking', JSON.stringify(maskProse(table)) === JSON.stringify(table) ? 'pass' : 'fail', 'the response mask leaves every Mock table untouched: no phrase in a table reads like a credential');
-  const dg = DIAGRAM_NAMES.map((n) => buildDiagram(VERTICALS.finance, n));
+  const dg = DIAGRAM_NAMES.map((n) => buildDiagram(DEFAULT_CAST, n));
   add('diagram-masking', JSON.stringify(maskProse(dg)) === JSON.stringify(dg) ? 'pass' : 'fail', 'the response mask leaves every diagram untouched: no phrase in a diagram reads like a credential');
-  add('diagrams', DIAGRAM_NAMES.every((n) => buildDiagram(VERTICALS.finance, n).steps.length > 0) ? 'pass' : 'fail', `${DIAGRAM_NAMES.length} diagram-studio/1 diagrams load and validate`);
+  add('diagrams', DIAGRAM_NAMES.every((n) => buildDiagram(DEFAULT_CAST, n).steps.length > 0) ? 'pass' : 'fail', `${DIAGRAM_NAMES.length} diagram-studio/1 diagrams load and validate`);
 
   const ng = await netguardSelfTest();
   add('netguard', ng.ok ? 'pass' : 'fail', ng.ok ? `blocked fetch, socket, socket-by-IP, dns lookup, dns resolve and udp to a non-loopback host (${ng.blocked}/6)` : ng.detail);

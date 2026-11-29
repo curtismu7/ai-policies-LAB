@@ -20,7 +20,7 @@ export const HELP_SECTIONS = [
     body: [
       "Tabs: Evaluate, Policies, Approvals, Where it runs, Fail closed, Diagram, Talk track. In Mock, Evaluate steps through six scripted scenarios — pick a scenario, then step through it; Mock is read-only and every write is refused with 409.",
       "In Live, the same engine evaluates your own calls: mint a mock-issued RS256 token, edit or tamper with its claims, build a request, and read the decision trace. The lab clock moves time forward so approval expiry and periods can be seen. Live never leaves loopback.",
-      "The header has the vertical pack picker (finance, health, retail), theme, font size, Present (also the P key), Talk track and Reset."
+      "The header has the vertical pack picker (airlines, finance, health, retail), theme, font size, Present (also the P key), Talk track and Reset."
     ]
   },
   {

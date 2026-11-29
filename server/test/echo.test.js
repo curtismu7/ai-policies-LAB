@@ -23,7 +23,7 @@ test('typing every credential shape into every field of every endpoint never ech
         const texts = await sweep(n.raw);
         const bad = texts.filter((t) => t.includes(n.probe));
         assert.equal(bad.length, 0, `${name}: the raw value is in an answer: ${bad.map((l) => l.slice(0, 200)).join(' | ')}`);
-        const state = JSON.stringify(await (await get(url, '/api/state?mode=live')).json());
+        const state = JSON.stringify(await (await get(url, '/api/state?mode=live&vertical=finance')).json());
         assert.ok(!state.includes(n.probe), `${name}: absent from the state`);
       }
     } finally { process.stdout.write = realOut; process.stderr.write = realErr; }
@@ -72,7 +72,7 @@ test('defence in depth: a credential that somehow reaches engine state is still 
     const e = workspaces.engine('default', 'finance', C);
     for (const [name, n] of Object.entries(NEEDLES)) {
       e.outbox.push({ id: `out-x-${name}`, at: 'now', channel: 'slack', label: 'x', to: [], ref: 'apr-0001', subject: `leak ${n.raw}`, expiresAt: 'x', delivered: false });
-      const text = await (await get(url, '/api/state?mode=live')).text();
+      const text = await (await get(url, '/api/state?mode=live&vertical=finance')).text();
       assert.ok(!text.includes(n.probe), `${name}: the response mask must catch it`);
       e.outbox.pop();
     }

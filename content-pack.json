@@ -143,7 +143,7 @@
     {
       "id": "try-four-layers",
       "label": "Scenario 1: Four layers, one at a time",
-      "description": "Four scope checks run in order, and each stops the call on its own. reporting-agent's key claims the model surface, but its identity does not hold it. Then an application reporting-agent was never given, then a claim the application needs, then a scope the token lacks (a header that claims the scope is ignored), then a person who cannot be identified. The last call passes every layer.",
+      "description": "Four scope checks run in order, and each stops the call on its own. ops-report-agent's key claims the model surface, but its identity does not hold it. Then an application ops-report-agent was never given, then a claim the application needs, then a scope the token lacks (a header that claims the scope is ignored), then a person who cannot be identified. The last call passes every layer.",
       "group": "try-it",
       "action": {
         "type": "route",
@@ -160,7 +160,7 @@
     {
       "id": "try-hold-and-retry",
       "label": "Scenario 2: Hold for a human, sign, retry",
-      "description": "a payee change is allowed attended and refused unattended, so the call is held: it is refused at once with a reference and an expiry, nothing stays open. Wrong approvers are refused (the requester, a missing role, too weak a sign-in), one signs, the agent retries and proceeds. The same approval cannot be replayed, and changed arguments need a new one.",
+      "description": "a rebooking onto another itinerary is allowed attended and refused unattended, so the call is held: it is refused at once with a reference and an expiry, nothing stays open. Wrong approvers are refused (the requester, a missing role, too weak a sign-in), one signs, the agent retries and proceeds. The same approval cannot be replayed, and changed arguments need a new one.",
       "group": "try-it",
       "action": {
         "type": "route",
@@ -176,7 +176,7 @@
     {
       "id": "try-hard-denial",
       "label": "Scenario 3: A hard denial no approval can lift",
-      "description": "close_account is refused in the attended form, so it is a hard denial, not a hold: there is no approval path. Even a valid, signed approval for another call changes nothing.",
+      "description": "cancel_booking is refused in the attended form, so it is a hard denial, not a hold: there is no approval path. Even a valid, signed approval for another call changes nothing.",
       "group": "try-it",
       "action": {
         "type": "route",
@@ -191,7 +191,7 @@
     {
       "id": "try-period-approval",
       "label": "Scenario 4: A fixed period, two approvers",
-      "description": "a payment above the limit is held, and the approval is for a fixed period instead of one exact call: two different approvers at a hardware-key level (a duplicate counts once). While the period runs, calls to that tool proceed; when it ends, the next one is held again.",
+      "description": "a refund above the limit is held, and the approval is for a fixed period instead of one exact call: two different approvers at a hardware-key level (a duplicate counts once). While the period runs, calls to that tool proceed; when it ends, the next one is held again.",
       "group": "try-it",
       "action": {
         "type": "route",
@@ -319,22 +319,22 @@
     {
       "id": "S01",
       "title": "Four layers, one at a time",
-      "say": "Four scope checks run in order, and each stops the call on its own. reporting-agent's key claims the model surface, but its identity does not hold it. Then an application reporting-agent was never given, then a claim the application needs, then a scope the token lacks (a header that claims the scope is ignored), then a person who cannot be identified. The last call passes every layer."
+      "say": "Four scope checks run in order, and each stops the call on its own. ops-report-agent's key claims the model surface, but its identity does not hold it. Then an application ops-report-agent was never given, then a claim the application needs, then a scope the token lacks (a header that claims the scope is ignored), then a person who cannot be identified. The last call passes every layer."
     },
     {
       "id": "S02",
       "title": "Hold for a human, sign, retry",
-      "say": "a payee change is allowed attended and refused unattended, so the call is held: it is refused at once with a reference and an expiry, nothing stays open. Wrong approvers are refused (the requester, a missing role, too weak a sign-in), one signs, the agent retries and proceeds. The same approval cannot be replayed, and changed arguments need a new one."
+      "say": "a rebooking onto another itinerary is allowed attended and refused unattended, so the call is held: it is refused at once with a reference and an expiry, nothing stays open. Wrong approvers are refused (the requester, a missing role, too weak a sign-in), one signs, the agent retries and proceeds. The same approval cannot be replayed, and changed arguments need a new one."
     },
     {
       "id": "S03",
       "title": "A hard denial no approval can lift",
-      "say": "close_account is refused in the attended form, so it is a hard denial, not a hold: there is no approval path. Even a valid, signed approval for another call changes nothing."
+      "say": "cancel_booking is refused in the attended form, so it is a hard denial, not a hold: there is no approval path. Even a valid, signed approval for another call changes nothing."
     },
     {
       "id": "S04",
       "title": "A fixed period, two approvers",
-      "say": "a payment above the limit is held, and the approval is for a fixed period instead of one exact call: two different approvers at a hardware-key level (a duplicate counts once). While the period runs, calls to that tool proceed; when it ends, the next one is held again."
+      "say": "a refund above the limit is held, and the approval is for a fixed period instead of one exact call: two different approvers at a hardware-key level (a duplicate counts once). While the period runs, calls to that tool proceed; when it ends, the next one is held again."
     },
     {
       "id": "S05",

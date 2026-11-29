@@ -3,14 +3,14 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
-import { VERTICALS } from "../../server/src/cast.js";
+import { DEFAULT_CAST } from "../../server/src/cast.js";
 import { Engine } from "../../server/src/engine.js";
 import Decision from "./components/Decision";
 import { buildPresets, tamper } from "./presets";
 import { setJsonView } from "./components/JsonPane";
 import { VERDICT_TEXT, verdictFor } from "./verdictText";
 
-const C = VERTICALS.finance;
+const C = DEFAULT_CAST;
 const presets = buildPresets(C);
 afterEach(cleanup);
 

@@ -49,7 +49,7 @@ test('about 60 payloads typed into free-text fields, keys, path segments, query 
         if (headerSafe(p.text)) {
           const hv = { traceparent: p.text, authorization: p.text, cookie: p.text, 'user-agent': p.text, referer: p.text, 'x-note': p.text, 'x-forwarded-for': p.text };
           for (const m of ['GET', 'POST']) {
-            const r = await rawHttp(`${url}/api/${m === 'GET' ? 'state?mode=live' : 'clock'}`, { method: m, headers: { host, origin: url, 'content-type': 'application/json', ...hv }, body: m === 'POST' ? JSON.stringify(live({ clock: { minutes: 1 } })) : undefined });
+            const r = await rawHttp(`${url}/api/${m === 'GET' ? 'state?mode=live&vertical=finance' : 'clock'}`, { method: m, headers: { host, origin: url, 'content-type': 'application/json', ...hv }, body: m === 'POST' ? JSON.stringify(live({ clock: { minutes: 1 } })) : undefined });
             texts.push(`${r.status} ${r.text} ${JSON.stringify(r.headers)}`);
           }
           const cs = await rawHttp(`${url}/api/clock`, { method: 'POST', headers: { host, origin: url, 'content-type': `application/json; charset=${p.text}` }, body: '{}' });
@@ -57,7 +57,7 @@ test('about 60 payloads typed into free-text fields, keys, path segments, query 
         }
         // a path segment on an unknown path and on the page address space
         for (const path of [`/api/${encodeURIComponent(p.text)}`, `/${encodeURIComponent(p.text)}/x`]) { const r = await get(url, path); texts.push(`${r.status} ${await r.text()}`); }
-        const state = await (await get(url, '/api/state?mode=live')).text();
+        const state = await (await get(url, '/api/state?mode=live&vertical=finance')).text();
         texts.push(state);
         const bad = texts.filter((t) => forms(p.probe).some((f) => t.includes(f)));
         assert.equal(bad.length, 0, `${p.name} leaked: ${bad.map((x) => x.slice(0, 160)).join(' | ')}`);

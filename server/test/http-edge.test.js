@@ -68,7 +68,7 @@ test('400 bad_workspace: a credential-looking workspace id is refused on every r
     for (const id of ids) {
       const w = { 'x-workspace': id };
       const answers = [
-        await get(url, '/api/state?mode=live', w), await get(url, '/api/state?mode=mock', w),
+        await get(url, '/api/state?mode=live&vertical=finance', w), await get(url, '/api/state?mode=mock', w),
         await post(url, '/api/reset', {}, w), await post(url, '/api/clock', clock, w), await post(url, '/api/token', live({ token: { claims: { sub: C.castAgent } } }), w),
         await post(url, '/api/evaluate', live({ request: { route: `/mcp/${C.castApp}`, tool: C.castToolRead, arguments: { record: 'r' }, token: good.result.labToken } }), w),
         await post(url, '/api/approvals/apr-0001/decision', live({ decision: { approver: C.castApprover, decision: 'approve', authLevel: 2 } }), w),
@@ -107,7 +107,7 @@ test('the response mask covers values AND object keys on every answer: a secret 
     const e = workspaces.engine('default', 'finance', C);
     e.outbox.push({ id: 'out-x', at: 'now', channel: 'slack', label: 'x', to: [], ref: 'apr-0001', subject: 'plain', expiresAt: 'x', delivered: false, [`password ${H}`]: 'v', [`token ${H}`]: 1 });
     e.audit.push({ id: 'aud-x', kind: 'evaluation', note: `login: bob / ${H}`, [`api_key ${H}`]: { nested: `Bearer${String.fromCharCode(9)}${H}abcdef` } });
-    const t = await (await get(url, '/api/state?mode=live')).text();
+    const t = await (await get(url, '/api/state?mode=live&vertical=finance')).text();
     assert.equal(t.includes(H), false);
     assert.match(t, /"\[masked:shape\]"/);
     assert.match(t, /\[masked:pair\]/);
@@ -118,7 +118,7 @@ test('answers that carry visitor text are masked with credential-word KEYS read:
   await withServer(async (url, { workspaces }) => {
     const e = workspaces.engine('default', 'finance', C);
     e.outbox.push({ id: 'out-y', at: 'now', channel: 'slack', label: 'x', to: [], ref: 'apr-0001', subject: 'plain', expiresAt: 'x', delivered: false, password: 'ab', token: 'cd', nested: { api_key: 'ef' } });
-    const live1 = await (await get(url, '/api/state?mode=live')).json();
+    const live1 = await (await get(url, '/api/state?mode=live&vertical=finance')).json();
     const row = live1.state.outbox.at(-1);
     assert.deepEqual([row.password, row.token, row.nested.api_key, row.subject], ['[masked:assignment]', '[masked:assignment]', '[masked:assignment]', 'plain']);
     const story = await (await get(url, '/api/story?vertical=finance')).json();
