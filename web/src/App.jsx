@@ -172,7 +172,7 @@ export default function App() {
               {tab === "approvals" && <ApprovalsTab {...props} ev={ev} />}
               {tab === "where" && <WhereTab {...props} ev={ev} presets={presets} />}
               {tab === "closed" && <FailClosedTab {...props} ev={ev} presets={presets} />}
-              {tab === "diagram" && <DiagramTab vertical={vertical} resetSignal={resetSignal} />}
+              {tab === "diagram" && <DiagramTab vertical={vertical} resetSignal={resetSignal} last={lab.last} />}
               {tab === "talk" && <TalkTrack talk={story.talkTrack} />}
               <HelpDialog isOpen={helpOpen} onClose={() => setHelpOpen(false)} sections={HELP_SECTIONS} docsUrl="https://github.com/curtismu7/ai-policies-LAB#readme" />
               {mode === "live" && WORKING_TABS.includes(tab) && <LastAction last={lab.last} />}
