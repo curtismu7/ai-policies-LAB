@@ -109,7 +109,7 @@ test('every recorded scenario of every vertical has a Mock record that passes th
       }
     }
     // no scenario named: the first one
-    assert.equal((await record(url)).record.runId, `table-finance-${MOCK_TABLE.verticals.finance.scenarios[0].id}`);
+    assert.equal((await record(url)).record.runId, `table-airlines-${MOCK_TABLE.verticals.airlines.scenarios[0].id}`);
   });
 });
 
@@ -397,7 +397,7 @@ test('Live: each decision the engine makes is one stdout line, one run id per ac
     assert.ok(ref);
     // nothing is written for a read, for a Mock table, a Mock write, or an unknown id
     const before = lines.length;
-    await get(url, '/api/state?mode=mock&vertical=finance'); await get(url, '/api/state?mode=live', W('obs-live')); await get(url, '/api/run-observability');
+    await get(url, '/api/state?mode=mock&vertical=finance'); await get(url, '/api/state?mode=live&vertical=finance', W('obs-live')); await get(url, '/api/run-observability');
     await post(url, '/api/evaluate', { mode: 'mock', vertical: 'finance', request: {} }, W('obs-live'));
     assert.equal(lines.length, before);
   }, { runLog: createRunLog({ write: (l) => lines.push(l) }) });

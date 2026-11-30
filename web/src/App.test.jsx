@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { createApp, startHttpServer } from "../../server/src/app.js";
 import { createHealth } from "../../server/src/health.js";
 import { createRunLog } from "../../server/src/runObs.js";
-import { VERTICALS } from "../../server/src/cast.js";
+import { DEFAULT_CAST, VERTICALS } from "../../server/src/cast.js";
 import App, { TABS } from "./App";
 import { fitOptions, labelOffsets } from "./components/PatternDiagram";
 import { visible } from "./safeText";
@@ -15,7 +15,7 @@ import { setJsonView } from "./components/JsonPane";
 import { forgetWorkspace, workspaceId } from "./workspace";
 import { buildPresets, tamper } from "./presets";
 
-const C = VERTICALS.finance;
+const C = DEFAULT_CAST;
 let server; let base; const realFetch = globalThis.fetch; let seen = [];
 let delay = () => 0;
 let override = () => null; // a test may answer a request itself
@@ -87,6 +87,22 @@ describe("shell", () => {
     expect(nav.getByRole("link", { name: "Policies" })).toHaveAttribute("aria-current", "page");
     expect(nav.getByRole("link", { name: "Evaluate" })).not.toHaveAttribute("aria-current");
     expect(window.location.hash).toBe("#policies");
+  });
+  it("a fresh page opens on the airlines pack: AirGuard Airlines in the talk track, no other brand or finance word on the page, the picker lists all four packs", async () => {
+    await mount();
+    expect(screen.getByTestId("vertical-select")).toHaveValue("airlines");
+    expect([...screen.getByTestId("vertical-select").options].map((o) => o.value)).toEqual(["airlines", "finance", "health", "retail"]);
+    await click("scenario-hold-and-retry"); await waitFor(() => expect(screen.getByTestId("scenario-say")).toHaveTextContent(/rebooking/), T);
+    await tab("Talk track");
+    await waitFor(() => expect(document.body).toHaveTextContent("AirGuard Airlines"), T);
+    expect(document.body.textContent).not.toMatch(/Meridian Air|Fabrikam|Northwind|Contoso|Harbor|Vellum|payee|send_payment|close_account/i);
+  });
+  it("the default page's intro names AirGuard Airlines (no tab opened); another pack's intro names its own brand", async () => {
+    await mount();
+    await waitFor(() => expect(document.querySelector(".page-intro")).toHaveTextContent(/AirGuard Airlines sees this the first time/), T);
+    await pick("vertical-select", "health");
+    await waitFor(() => expect(document.querySelector(".page-intro")).toHaveTextContent(/Contoso Health sees this the first time/), T);
+    expect(document.querySelector(".page-intro")).not.toHaveTextContent("AirGuard");
   });
   it("Mock steps through a scenario and shows the engine's decision and layer-by-layer trace", async () => {
     await mount();
@@ -327,6 +343,7 @@ describe("diagram", () => {
   });
   it("the quick starts are built from the cast and every one names its expected answer", () => {
     for (const v of Object.values(VERTICALS)) { const ps = buildPresets(v); expect(ps.length).toBe(18); for (const p of ps) { expect(p.expect).toBeTruthy(); expect(() => JSON.parse(p.request.argumentsText ?? "{}")).not.toThrow(); } }
+    expect(JSON.stringify(buildPresets(VERTICALS.airlines))).not.toMatch(/Meridian Air|Fabrikam|Northwind|Contoso|payee|send_payment|close_account/i);
     expect(visible("a\u202eb")).toContain("\\u202e");
   });
 });
@@ -512,7 +529,7 @@ describe("Run observability (rule 27)", () => {
     expect(screen.getByTestId("ro-basis")).toHaveTextContent(/Simulated/);
     expect(screen.getByTestId("ro-coverage-gateway")).toHaveTextContent("Simulated"); expect(screen.getByTestId("ro-coverage-authorize")).toHaveTextContent("Not logged"); expect(screen.getByTestId("ro-coverage-resource")).toHaveTextContent("Not logged");
     expect(simulated()).toBe(33);
-    expect(asked()[0]).toMatch(/vertical=finance&scenario=four-layers/);
+    expect(asked()[0]).toMatch(/vertical=airlines&scenario=four-layers/);
     await click("scenario-fail-closed");
     await waitFor(() => expect(asked().at(-1)).toMatch(/scenario=fail-closed/), T);
     await waitFor(() => expect(simulated()).toBe(19), T);

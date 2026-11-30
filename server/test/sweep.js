@@ -32,6 +32,6 @@ export async function sweep(url, v, good) {
     const texts = [];
     for (const [m, p, b] of bodies) { const r = await (m === 'PUT' ? put : post)(url, p, b); texts.push(`${m} ${p.slice(0, 20)} ${r.status} ${await r.text()} ${[...r.headers.values()].join(' ')}`); }
     for (const g of gets) { const r = await get(url, g); texts.push(`GET ${r.status} ${await r.text()} ${[...r.headers.values()].join(' ')}`); }
-    for (const hv of [v, `a ${v}`]) { const r = await get(url, '/api/state?mode=live', { 'x-workspace': hv.slice(0, 40).replace(/[^\x20-\x7e]/g, '?') }); texts.push(`H ${r.status} ${await r.text()}`); }
+    for (const hv of [v, `a ${v}`]) { const r = await get(url, '/api/state?mode=live&vertical=finance', { 'x-workspace': hv.slice(0, 40).replace(/[^\x20-\x7e]/g, '?') }); texts.push(`H ${r.status} ${await r.text()}`); }
     return texts;
 }

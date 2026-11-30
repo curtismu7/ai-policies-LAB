@@ -53,7 +53,7 @@ function initialFont() {
 const tabFromHash = () => { const h = window.location.hash.replace("#", ""); return TABS.some((t) => t.id === h) ? h : "evaluate"; };
 
 export default function App() {
-  const [vertical, setVertical] = useState("finance");
+  const [vertical, setVertical] = useState("airlines");
   const [story, setStory] = useState(null);
   const [mode, setModeState] = useState(null);
   const [scenarioId, setScenarioId] = useState(null);
@@ -146,7 +146,7 @@ export default function App() {
         </nav>
         <TopMenu
           mode={{ value: mode === "live" ? "real" : "mock", onChange: (v) => setMode(v === "real" ? "live" : "mock"), realAvailable: true }}
-          vertical={{ value: vertical, onChange: setVertical, options: story ? story.verticals : ["finance"] }}
+          vertical={{ value: vertical, onChange: setVertical, options: story ? story.verticals : ["airlines"] }}
           theme={{ value: theme, onChange: pickTheme }}
           fontSize={{ value: fontStep, onChange: setFontStep }}
           present={{ active: presenter, onToggle: () => setPresenter((v) => !v) }}
@@ -176,7 +176,7 @@ export default function App() {
               {tab === "approvals" && <ApprovalsTab {...props} ev={ev} />}
               {tab === "where" && <WhereTab {...props} ev={ev} presets={presets} />}
               {tab === "closed" && <FailClosedTab {...props} ev={ev} presets={presets} />}
-              {tab === "diagram" && <DiagramTab vertical={vertical} resetSignal={resetSignal} />}
+              {tab === "diagram" && <DiagramTab vertical={vertical} resetSignal={resetSignal} last={lab.last} />}
               {tab === "talk" && <TalkTrack talk={story.talkTrack} />}
               <HelpDialog isOpen={helpOpen} onClose={() => setHelpOpen(false)} sections={HELP_SECTIONS} docsUrl="https://github.com/curtismu7/ai-policies-LAB#readme" />
               {mode === "live" && WORKING_TABS.includes(tab) && <LastAction last={lab.last} />}

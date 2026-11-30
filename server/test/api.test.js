@@ -17,8 +17,8 @@ test('health, info, story, jwks answer; the story fills every token for every ve
     assert.equal(h.schema, 'demo-health/1'); assert.equal(h.demo.id, 'ai-policies-lab');
     const info = await json(await get(url, '/api/info'));
     assert.deepEqual([info.simulated, info.unverified, info.release], [true, true, '2026-11-02']);
-    for (const v of ['finance', 'health', 'retail']) { const s = await json(await get(url, `/api/story?vertical=${v}`)); assert.ok(!/\{\{/.test(JSON.stringify(s)), v); assert.equal(s.vertical, v); assert.equal(s.scenarios.length, 6); }
-    assert.equal((await json(await get(url, '/api/story?vertical=__proto__'))).vertical, 'finance');
+    for (const v of ['airlines', 'finance', 'health', 'retail']) { const s = await json(await get(url, `/api/story?vertical=${v}`)); assert.ok(!/\{\{/.test(JSON.stringify(s)), v); assert.equal(s.vertical, v); assert.equal(s.scenarios.length, 6); }
+    assert.equal((await json(await get(url, '/api/story?vertical=__proto__'))).vertical, 'airlines');
     const k = (await json(await get(url, '/api/jwks'))).jwks.keys[0]; assert.equal(k.alg, 'RS256'); assert.equal(k.d, undefined);
     assert.equal((await get(url, '/api/diagram?name=where-it-runs')).status, 200);
     assert.equal((await json(await get(url, '/api/diagram?name=nope'))).name, 'layers-and-hold');
@@ -53,7 +53,7 @@ test('the state: Mock gives a generated scenario, Live gives the workspace engin
     assert.equal(l.state.approvals.length, 0);
     assert.equal((await json(await get(url, '/api/state?mode=mock&scenario=nope'))).scenario.id, 'four-layers');
     assert.equal((await get(url, '/api/state?mode=prod')).status, 400); assert.equal((await get(url, '/api/state')).status, 400);
-    assert.equal((await get(url, '/api/state?mode=live', W('Bad Id'))).status, 400);
+    assert.equal((await get(url, '/api/state?mode=live&vertical=finance', W('Bad Id'))).status, 400);
   });
 });
 test('Mock is read-only: every write is refused with 409 and changes nothing', async () => {
@@ -61,7 +61,7 @@ test('Mock is read-only: every write is refused with 409 and changes nothing', a
     const body = { mode: 'mock', vertical: 'finance' };
     const calls = [post(url, '/api/evaluate', { ...body, request: {} }), post(url, '/api/token', { ...body, token: {} }), post(url, '/api/approvals/apr-0001/decision', { ...body, decision: {} }), post(url, '/api/clock', { ...body, clock: { minutes: 5 } }), put(url, '/api/policies/users', { ...body, rules: [] }), post(url, '/api/policies/users/reset', body)];
     for (const r of await Promise.all(calls)) { assert.equal(r.status, 409); assert.equal((await r.json()).error, 'mock_is_read_only'); }
-    assert.equal((await json(await get(url, '/api/state?mode=live'))).state.audit.length, 0);
+    assert.equal((await json(await get(url, '/api/state?mode=live&vertical=finance'))).state.audit.length, 0);
   });
 });
 test('writes need a mode, an object body and only known top-level keys', async () => {
@@ -106,7 +106,7 @@ test('the full cycle over HTTP: mint, hold, a wrong approver, a right one, retry
     const replay = await evalReq(url, holdReq(t, { approvalRef: 'apr-0001' })); assert.equal(replay.status, 403); assert.equal((await replay.json()).result.code, 'approval_consumed');
     assert.equal((await post(url, '/api/approvals/apr-0099/decision', live({ decision: { approver: C.castApprover } }))).status, 404);
     assert.equal((await dec(C.castApprover2)).status, 409);
-    const st = (await json(await get(url, '/api/state?mode=live'))).state; assert.equal(st.approvals[0].status, 'consumed'); assert.ok(st.audit.length >= 4);
+    const st = (await json(await get(url, '/api/state?mode=live&vertical=finance'))).state; assert.equal(st.approvals[0].status, 'consumed'); assert.ok(st.audit.length >= 4);
   });
 });
 test('mint: a token carries the lab clock, claims are validated, credential-shaped values are refused; the answer says it is mock-issued', async () => {
@@ -122,7 +122,7 @@ test('mint: a token carries the lab clock, claims are validated, credential-shap
 });
 test('policies over HTTP: a good save, a refusal on save with the reasons (422), reset', async () => {
   await withServer(async (url) => {
-    const state = async () => (await json(await get(url, '/api/state?mode=live'))).state;
+    const state = async () => (await json(await get(url, '/api/state?mode=live&vertical=finance'))).state;
     const rules = (await state()).policy.users; rules[0].users.push('ghost.user');
     const r = await put(url, '/api/policies/users', live({ rules })); const b = await r.json();
     assert.equal(r.status, 422); assert.equal(b.error, 'policy_refused'); assert.equal(b.errors[0].code, 'unknown_user'); assert.ok(!JSON.stringify(b.errors).includes('ghost'), 'the reasons never repeat what was typed');
@@ -138,8 +138,8 @@ test('policies over HTTP: a good save, a refusal on save with the reasons (422),
 });
 test('canonicalize: a pure computation that works in both modes and agrees with the evaluation hash', async () => {
   await withServer(async (url) => {
-    const a = await json(await post(url, '/api/canonicalize', { mode: 'mock', argumentsText: `{"record":"${C.castRecord}","newValue":"${C.castNewValue}"}` }));
-    const b = await json(await post(url, '/api/canonicalize', { mode: 'live', arguments: { newValue: C.castNewValue, record: C.castRecord } }));
+    const a = await json(await post(url, '/api/canonicalize', { mode: 'mock', vertical: 'finance', argumentsText: `{"record":"${C.castRecord}","newValue":"${C.castNewValue}"}` }));
+    const b = await json(await post(url, '/api/canonicalize', { mode: 'live', vertical: 'finance', arguments: { newValue: C.castNewValue, record: C.castRecord } }));
     assert.equal(a.hash, b.hash); assert.match(a.target, /^tool:payments\/change_payee$/);
     const t = await mint(url, cl()); const ev = await json(await evalReq(url, holdReq(t)));
     assert.equal(ev.result.callHash, a.hash, 'the same hash the evaluation binds an approval to');
@@ -151,12 +151,12 @@ test('canonicalize: a pure computation that works in both modes and agrees with 
 test('X-Workspace isolates state, Reset clears one workspace only', async () => {
   await withServer(async (url) => {
     await post(url, '/api/clock', live({ clock: { minutes: 30 } }), W('a'));
-    assert.equal((await json(await get(url, '/api/state?mode=live', W('a')))).state.clock.minutesSinceStart, 30);
-    assert.equal((await json(await get(url, '/api/state?mode=live', W('b')))).state.clock.minutesSinceStart, 0);
+    assert.equal((await json(await get(url, '/api/state?mode=live&vertical=finance', W('a')))).state.clock.minutesSinceStart, 30);
+    assert.equal((await json(await get(url, '/api/state?mode=live&vertical=finance', W('b')))).state.clock.minutesSinceStart, 0);
     await post(url, '/api/clock', live({ clock: { minutes: 5 } }), W('b'));
     assert.equal((await post(url, '/api/reset', {}, W('a'))).status, 200);
-    assert.equal((await json(await get(url, '/api/state?mode=live', W('a')))).state.clock.minutesSinceStart, 0);
-    assert.equal((await json(await get(url, '/api/state?mode=live', W('b')))).state.clock.minutesSinceStart, 5);
+    assert.equal((await json(await get(url, '/api/state?mode=live&vertical=finance', W('a')))).state.clock.minutesSinceStart, 0);
+    assert.equal((await json(await get(url, '/api/state?mode=live&vertical=finance', W('b')))).state.clock.minutesSinceStart, 5);
   });
 });
 test('CONCURRENCY: parallel identical evaluations open exactly one request, parallel approvals count once, parallel retries spend the grant once', async () => {
@@ -170,7 +170,7 @@ test('CONCURRENCY: parallel identical evaluations open exactly one request, para
     const tries = await Promise.all(Array.from({ length: 10 }, () => evalReq(url, holdReq(t))));
     const bodies = await Promise.all(tries.map((r) => r.json()));
     assert.equal(bodies.filter((b) => b.result.outcome === 'allow').length, 1, 'a single-use grant is spent once');
-    assert.equal((await json(await get(url, '/api/state?mode=live'))).state.approvals.filter((a) => a.status === 'pending').length, 1, 'the losers opened one new request between them');
+    assert.equal((await json(await get(url, '/api/state?mode=live&vertical=finance'))).state.approvals.filter((a) => a.status === 'pending').length, 1, 'the losers opened one new request between them');
   });
 });
 test('the final 404 and the error handler answer fixed JSON; a malformed or oversized body is a 4xx without a stack', async () => {
@@ -205,11 +205,11 @@ test('WORKSPACE CAP: a flood of new ids is refused (503, fixed JSON) and never e
     const refused = await flood.find((r) => r.status === 503).json();
     assert.equal(refused.error, 'workspaces_full'); assert.match(refused.detail, /maximum of 4 workspaces/);
     assert.equal(workspaces.size(), 4);
-    const st = (await json(await get(url, '/api/state?mode=live', W('cap-0')))).state;
+    const st = (await json(await get(url, '/api/state?mode=live&vertical=finance', W('cap-0')))).state;
     assert.equal(st.approvals.length, 1, 'the first visitor\'s state was not wiped by the flood');
     assert.equal((await post(url, '/api/clock', live({ clock: { minutes: 1 } }), W('cap-0'))).status, 200, 'an existing workspace still works');
     assert.equal((await post(url, '/api/clock', live({ clock: { minutes: 1 } }), W('brand-new'))).status, 503);
-    assert.equal((await json(await get(url, '/api/state?mode=live', W('brand-new')))).state.clock.minutesSinceStart, 0, 'a read never creates or refuses');
+    assert.equal((await json(await get(url, '/api/state?mode=live&vertical=finance', W('brand-new')))).state.clock.minutesSinceStart, 0, 'a read never creates or refuses');
     assert.equal((await post(url, '/api/reset', {}, W('flood-0'))).status, 200);
     assert.equal((await post(url, '/api/clock', live({ clock: { minutes: 1 } }), W('brand-new'))).status, 200, 'a Reset freed a slot');
   }, { workspaces: createWorkspaces({ max: 4 }) });

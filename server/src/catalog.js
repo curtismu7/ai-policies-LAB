@@ -39,7 +39,7 @@ export function buildCatalog(cast) {
 export const hasApp = (cat, id) => typeof id === 'string' && Object.hasOwn(cat.apps, id);
 export const hasTool = (cat, app, tool) => hasApp(cat, app) && typeof tool === 'string' && Object.hasOwn(cat.apps[app].tools, tool);
 
-// "/mcp/payments" -> { surface: 'tool', app: 'payments' }; anything else -> null (an unknown route is a denial, never a guess).
+// "/mcp/bookings" -> { surface: 'tool', app: 'bookings' }; anything else -> null (an unknown route is a denial, never a guess).
 export function parseRoute(route) {
   if (typeof route !== 'string' || route.length > 80) return null;
   for (const [prefix, surface] of Object.entries(ROUTE_PREFIX)) {

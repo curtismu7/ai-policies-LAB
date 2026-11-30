@@ -71,7 +71,7 @@ export const scenarioList = (c) => [
     id: 'period-approval', title: 'A fixed period, two approvers',
     say: `${c.castAction} is held, and the approval is for a fixed period instead of one exact call: two different approvers at a hardware-key level (a duplicate counts once). While the period runs, calls to that tool proceed; when it ends, the next one is held again.`,
     steps: [
-      ev('The call is held', `A payment above ${c.castLimit} is held. The request goes to a Jira ticket (simulated outbox).`, base(c), { route: route(c), tool: c.castToolWrite, arguments: { record: c.castRecord, amount: 25000 } }, 'hold:hold_for_approval'),
+      ev('The call is held', `A call to ${c.castToolWrite} above ${c.castLimit} is held. The request goes to a Jira ticket (simulated outbox).`, base(c), { route: route(c), tool: c.castToolWrite, arguments: { record: c.castRecord, amount: 25000 } }, 'hold:hold_for_approval'),
       dc('First approver signs', `${c.castApprover} signs at level 3. Two signatures are needed.`, { ref: 'apr-0001', approver: c.castApprover, decision: 'approve', authLevel: 3 }, 'ok:pending'),
       dc('The same approver signs again', 'A second signature from the same person counts once.', { ref: 'apr-0001', approver: c.castApprover, decision: 'approve', authLevel: 3 }, 'refused:duplicate_approver'),
       ev('Retry with one signature: still held', 'One of two. The call is held and the same request is returned.', base(c), { route: route(c), tool: c.castToolWrite, arguments: { record: c.castRecord, amount: 25000 } }, 'hold:hold_for_approval'),

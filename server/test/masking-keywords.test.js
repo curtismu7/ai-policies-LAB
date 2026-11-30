@@ -118,7 +118,7 @@ test('every new shape typed into every free-text field of every endpoint never c
       const texts = await sweep(url, text, good);
       const bad = texts.filter((t) => t.includes(probe));
       assert.equal(bad.length, 0, `${text} leaked: ${bad.map((x) => x.slice(0, 220)).join(' | ')}`);
-      const state = await (await get(url, '/api/state?mode=live')).text();
+      const state = await (await get(url, '/api/state?mode=live&vertical=finance')).text();
       assert.ok(!state.includes(probe), `${text}: in the state afterwards`);
       assert.ok(!JSON.stringify(workspaces.peek('default', 'finance')?.snapshot() ?? {}).includes(probe), `${text}: in the engine`);
     }
@@ -133,7 +133,7 @@ test('S1b through the API: a passphrase typed into both arguments of a held chan
     assert.equal(r.result.outcome, 'hold');
     assert.ok(!JSON.stringify(r).includes('Tr0ub4dorXq52'), r.result.canonical);
     assert.equal((r.result.canonical.match(/\[masked:phrase\]/g) || []).length, 2, r.result.canonical);
-    const st = await (await get(url, '/api/state?mode=live')).text();
+    const st = await (await get(url, '/api/state?mode=live&vertical=finance')).text();
     assert.ok(!st.includes('Tr0ub4dorXq52'));
   });
 });

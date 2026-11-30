@@ -50,7 +50,7 @@ test('S2: a workspace id that looks like a credential is refused, never echoed i
   await withServer(async (url) => {
     const hex40 = 'a3f9c2e17b4d58a6f0c1e9d27b3a45c8e6f1d097';
     for (const id of [hex40, hex40.slice(0, 32), `w-${hex40}`.slice(0, 40), ['glpat', '-abcdefghijklmnop1234'].join(''), ['sk', '-abcdefghijklmnop1234'].join('')]) {
-      const r = await get(url, '/api/state?mode=live', { 'x-workspace': id }); const t = await r.text();
+      const r = await get(url, '/api/state?mode=live&vertical=finance', { 'x-workspace': id }); const t = await r.text();
       assert.equal(r.status, 400, id); assert.ok(!t.includes(id.slice(0, 20)), id);
       const w = await post(url, '/api/clock', { mode: 'live', clock: { minutes: 1 } }, { 'x-workspace': id });
       assert.equal(w.status, 400); assert.ok(!(await w.text()).includes(id.slice(0, 20)));
