@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { visible } from "../safeText";
 import { ClaimTag, Json, SourceTag, StatusTag } from "./Bits";
+import SlackPanel from "./SlackPanel";
 
-export default function ApprovalsTab({ story, mode, lab, ev }) {
+export default function ApprovalsTab({ story, mode, vertical, lab, ev }) {
   const s = lab.state;
   const people = (s?.roster || []).filter((r) => r.kind === "human");
   const [actor, setActor] = useState("");
@@ -32,6 +33,7 @@ export default function ApprovalsTab({ story, mode, lab, ev }) {
         </div>
         {msg ? <p className={msg.ok ? "muted" : "field-error"} role={msg.ok ? "status" : "alert"} data-testid="decision-message">{msg.ok ? "" : <code>{msg.code}: </code>}{visible(msg.text)}</p> : <p className="sr-only" data-testid="decision-message" />}
       </section>
+      <SlackPanel mode={mode} vertical={vertical} lab={lab} />
       <section className="panel" data-testid="inbox" aria-label="Approval requests">
         <h3 className="panel__sub">Requests ({s.approvals.length})</h3>
         {!s.approvals.length ? <p className="muted">{live ? "Nothing yet. Evaluate a call that is held and it appears here." : "Mock shows the end of the scripted scenario: nothing was held in it, or the table is empty."}</p> : null}
@@ -49,10 +51,10 @@ export default function ApprovalsTab({ story, mode, lab, ev }) {
         ))}
       </section>
       <section className="panel" data-testid="outbox">
-        <h3 className="panel__sub">Approver outbox (simulated: never sent) ({s.outbox.length}) <SourceTag source="deck" /></h3>
+        <h3 className="panel__sub">Approver outbox ({s.outbox.length}): Ping push, Jira and ServiceNow rows are simulated and never sent; a Slack row is posted by the Slack channel above <SourceTag source="deck" /></h3>
         {!s.outbox.length ? <p className="muted">Empty.</p> : (
-          <div className="scroll"><table className="tbl tbl--wide"><thead><tr><th>Reference</th><th>Channel</th><th>To</th><th>Subject</th><th>Expires</th></tr></thead>
-            <tbody>{s.outbox.map((o) => <tr key={o.id}><td><code>{o.ref}</code></td><td>{o.label}</td><td>{o.to.join(", ")}</td><td>{o.subject}</td><td>{o.expiresAt}</td></tr>)}</tbody></table></div>
+          <div className="scroll"><table className="tbl tbl--wide"><thead><tr><th>Reference</th><th>Channel</th><th>To</th><th>Subject</th><th>Expires</th><th>Delivery</th></tr></thead>
+            <tbody>{s.outbox.map((o) => <tr key={o.id}><td><code>{o.ref}</code></td><td>{o.label}</td><td>{o.to.join(", ")}</td><td>{o.subject}</td><td>{o.expiresAt}</td><td>{o.channel === "slack" ? "see the Slack channel above" : "never sent (simulated)"}</td></tr>)}</tbody></table></div>
         )}
       </section>
       <details className="panel"><summary>Audit trail ({s.audit.length})</summary><Json value={s.audit.slice(-30)} label="audit" hot={["code"]} /></details>

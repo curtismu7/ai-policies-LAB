@@ -18,7 +18,7 @@ What it shows:
 
 1. **Evaluate.** A request builder (route, tool, arguments as JSON text, headers, an approval reference, a simulated upstream reply, an optional lab fault) and the token editor, then the decision trace through the request step, token verification, **surface scope** (derived from the route, refused before any policy is consulted; the identity caps the key), **application policy** (and the claims the token must carry), **action scope** (read from the verified token, never from a header or an argument), **end-user scope** (the person behind the agent must resolve to a real user), the **attended and unattended questions** (deny is a hard denial; allow then deny is a hold), request inspection, the simulated call and reply inspection. The canonical hash of the call is shown and a hash calculator shows four spellings of one call agreeing and a different call differing.
 2. **Policies.** The four layers plus the attended/unattended rules and the inspection rules, one JSON editor each. Save validates every rule and saves nothing if one is wrong: a rule naming a person who could never be identified, an unknown tool, scope, role or application, a wrong-typed condition, an approval nobody could ever sign, or an inspection rule that tries to hold is refused with the reason.
-3. **Approvals.** The inbox and the approvers' outbox (Slack DM, Ping push, Jira or ServiceNow: simulated rows, never sent), decide as any person with the authentication level they signed in with, and every refusal: self-approval, a missing role, too weak a sign-in, a duplicate signature (counts once), a decision that is already final, expiry. A replay attempt and a retry with changed arguments.
+3. **Approvals.** The inbox, the **Slack approval channel** (below: an in-process stub by default, real Slack when the owner configures it) and the approvers' outbox (Ping push, Jira or ServiceNow: simulated rows, never sent), decide as any person with the authentication level they signed in with, and every refusal: self-approval, a missing role, too weak a sign-in, a duplicate signature (counts once), a decision that is already final, expiry. A replay attempt and a retry with changed arguments.
 4. **Where it runs.** A hold can only happen before the call is made. Findings on the request refuse the call; findings on the reply withhold the result; neither can pause for a person.
 5. **Fail closed.** An evaluation error denies, an argument of the wrong type denies, a tampered token denies, hostile arguments deny; a rule naming something that does not exist is refused on save. Fault injection makes any stage throw so you can watch it deny.
 6. **Diagram.** ReactFlow, drawn from diagram-studio/1 data loaded by name: movable boxes, Simulate, speed, Reset (restores box positions). Two diagrams: one call through the layers, and where it can run.
@@ -132,6 +132,23 @@ Under the Evaluate, Policies, Approvals, Where it runs and Fail closed tabs, **W
 - **Not verified.** Nothing here was run against a real gateway: Real was exercised only against an in-process fake. The reading of each reply (401 and 403, a JSON-RPC error, `isError`, another status) is the lab's own. The shared gateway client does not say which of its requests (the opening handshake or the call itself) got a status or a JSON-RPC error, so such a row says "while the lab was opening or making" the call and does not name a step. A failure carrying exactly the client's "unreachable" or "timed out" words is read as no connection and shown as no reply; a gateway refusal that used those exact words could, in rare cases, be read this way. It is never shown as allowed.
 - **Settings.** None. This lab reads no logs, so it has no `RUN_OBS_*` variable, vendors the core only, and the compose file never mounts the Docker socket (a test pins all three).
 
+## Slack approval channel
+
+The lab's own approver channel (the deck says requests reach approvers as a Slack DM; it does not say how, and on our tenant the console's own Slack delivery never fired, so this is **not** a claim about how Privilege does it). A hold whose rule channel is `slack` is posted with **Approve** and **Deny** buttons; a click from a person the lab has mapped to an approver is handed to the same engine that decides everything else (role, no self-approval, sign-in level, single use, bound to the exact call, expiry, a hard denial is never lifted).
+
+| Mode | What happens |
+|---|---|
+| Mock | Nothing is posted: Mock is read-only tables. The chip says so. |
+| Real, no Slack settings (default) | An **in-process stub** of the two Slack surfaces the lab uses (`chat.postMessage` and a Socket Mode interactive payload). The Approvals tab shows the message and a "click as" picker (a stranger, the requester, an approver ...). Zero outbound calls. |
+| Real, both tokens in the lab's own `.env` | **Real Slack**, owner-run: `chat.postMessage` over https to ONE channel (or user), the click over an outbound Socket Mode websocket (`apps.connections.open`; no public URL, no inbound port). Only `slack.com` and `*.slack.com` are reachable, and only now. Setup: [docs/slack-setup.md](docs/slack-setup.md), app manifest: [docs/slack-app-manifest.json](docs/slack-app-manifest.json). |
+| Real, a half-set or malformed setting | The channel is **off** (`slack_config_invalid`); it does not fall back to the stub. |
+
+Settings (the lab's own untracked `.env` beside `docker-compose.yml`, or the environment; never the shared `~/Development/.env`): `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`, `SLACK_CHANNEL_ID`, `SLACK_APPROVERS` (`U0123ABCD=approver:2,...`: a Slack user id, a roster slot, and the sign-in level the owner declares for that person; a Slack click is level 1 unless declared). **Write-only**: no API returns them, nothing logs them, the page never shows them, and a bad value is a code (`slack_config_invalid`), never echoed.
+
+A click fails closed with a named code, changes nothing and shows on the page: `user_not_mapped`, `unknown_action`, `stale_payload` (another channel, message, or a reset lab), `already_decided`, `expired` (the message is edited to say so), `self_approval`, `role_missing`, `auth_too_weak`. A double click is idempotent. A Slack failure on the post is its own code (`slack_unreachable`, `slack_timeout`, `slack_auth_failed`, `slack_rate_limited`, `slack_channel_error`, `slack_scope_missing`, `slack_not_connected` ...): the hold stays open, nothing can be approved from Slack, and evaluating the same call again retries the post. The message is Slack `plain_text` built from the lab's own names (no argument names or values, no mrkdwn, no mentions), masked and bounded.
+
+**Verified, and not.** Verified here: the whole flow against the stub (`server/test/slack-stub.test.js`) and against a fake Slack on `127.0.0.1` with a real HTTP and WebSocket exchange (`server/test/slack-real-fake.test.js`), the netguard rules and the secrecy of the settings. **Not verified: anything against the real Slack service** (the message as the Slack client renders it, real Socket Mode, real error codes) until the owner runs the checklist in `docs/slack-setup.md`.
+
 ## Docker (optional)
 
 ```
@@ -148,7 +165,7 @@ npm test    # server (node --test), web (vitest, drives the UI against the real 
 
 The shared checks are run by hand, because the scripts are not shipped into this repo's CI: `bash <AI-DEMO-Standalone>/scripts/check-drift.sh .`, `bash <AI-DEMO-Standalone>/scripts/check-css.sh .` and `node <demo-kit-base>/scripts/conformance.mjs . --new`.
 
-On Node 26: 636 tests (341 server, 261 web, 34 scripts); the web count includes the vendored run-observability panel's own tests. On the MacBook Air, two tests that read the dotfile `.env.example` fail, because the air-test archive drops dotfiles: that is environmental, not a defect in the branch.
+On Node 26: 738 tests (379 server, 325 web, 34 scripts; before the Slack channel it was 699: 348, 317, 34); the web count includes the vendored run-observability panel's own tests. On the MacBook Air, two tests that read the dotfile `.env.example` fail, because the air-test archive drops dotfiles: that is environmental, not a defect in the branch.
 
 ## Troubleshooting
 
@@ -173,7 +190,7 @@ Mutation testing (a hand-run list, not part of CI): 75 changes to the masking, c
 
 ## Not done
 
-No SE k8s build (deferred by the owner, 2026-10-31). Every product claim stays UNVERIFIED until it is measured on a tenant that has the release. Cedar is not evaluated; the Intent, Purpose and Behaviour signals, AIGuard content inspection and real notification delivery are not modelled (the lab's three finding kinds are a deliberately tiny stand-in).
+No SE k8s build (deferred by the owner, 2026-10-31). Every product claim stays UNVERIFIED until it is measured on a tenant that has the release. Cedar is not evaluated; the Intent, Purpose and Behaviour signals, AIGuard content inspection and Privilege's own notification delivery (Ping push, Jira, ServiceNow; and Slack as Privilege would do it) are not modelled; the lab's own Slack channel is built but not yet run against real Slack (the lab's three finding kinds are a deliberately tiny stand-in).
 
 ---
 

@@ -24,6 +24,10 @@ Policy is asked two questions: may this proceed attended, may it proceed unatten
 
 The approval is bound to the exact call: a canonical hash of method, target and arguments. Same arguments in a different key order proceed; different arguments need a new approval; the same approval replayed is refused. emma.hartley cannot approve their own call, dana.olsen lacks the role, and a password sign-in is too weak when the rule asks for a push approval. The grant is an input to the next evaluation: it lifts a hold and nothing above it.
 
+## A real approver channel: Slack
+
+The deck says requests reach approvers as a Slack DM. Here the lab has its own Slack channel: the held call is posted with Approve and Deny, and a click from a person the lab has mapped to an approver is presented to the same engine, which applies every rule it applied before (role, no self-approval, sign-in level, single use, exact call, expiry). By default Slack is an in-process stub, so this runs offline: click as a stranger, as the requester, as an approver. The owner can point it at his own Slack workspace. What is verified: the lab's own flow against a stub and against a fake Slack on this machine. What is not: anything against the real Slack, and how Privilege itself delivers to Slack (on our tenant it never fired).
+
 ## Or a fixed period, with more than one approver
 
 a refund above the limit asks for two approvers at a hardware-key level, for a fixed period. A second signature from the same person counts once. While the period runs, calls to the tool proceed; when the lab clock passes it, the next call is held again.
@@ -63,6 +67,6 @@ This is a simulation of Ping's release claims, which are unverified on our tenan
 - The last line of the slide ("a rule naming something that does not exist ...") is cut off in the PDF. The lab refuses such a rule when it is saved and denies if one ever reaches evaluation. That is a lab reading of a partly-cut-off deck line, not the deck's words.
 - Cedar. Our own notes say the real policies are Cedar (forbid on action mcp:InvokeUnattended with an approval-count condition for a hold, forbid on mcp:Invoke for a refusal with no approval path); this lab uses its own rule format and does not evaluate Cedar. See privilege-demo for Cedar enforcement.
 - Intent, Purpose and Behaviour signals, AIGuard content inspection and the Agent Insights record set. The lab's three finding kinds are a deliberately tiny stand-in so that "rules that read inspection findings" have something to read.
-- Notification delivery. Slack DM, Ping push, Jira and ServiceNow are rows in an in-memory outbox and are never sent. Our own note (measured on our tenant, 2026-10-12 to 13): notification channels never dispatched there, so the console path is the demonstrable one.
+- Notification delivery by Privilege. Ping push, Jira and ServiceNow are rows in an in-memory outbox and are never sent. Slack is the lab's OWN approver channel (an in-process stub, or real Slack when the owner puts tokens in the lab's .env): it is built on Slack's public Web API and Socket Mode and does not claim to be how Privilege delivers to Slack. Our own note (measured on our tenant, 2026-10-12 to 13): Privilege's notification channels never dispatched there, so the console path is the demonstrable one. Nothing here has been run against real Slack until the owner follows docs/slack-setup.md.
 - Real authentication of an approver. The lab has no sign-in: you choose who acts and which authentication level they signed with, so you can try the wrong person.
 - Archive tab, request expiry notifications, approver policies and anything else in the console that the slide does not describe.
