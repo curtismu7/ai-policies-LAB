@@ -12,7 +12,7 @@ Catalog: D109
 
 **Mock mode (default).** Everything runs offline in one process and is read-only. Six scripted scenarios (four layers one at a time; hold, sign, retry; a hard denial no approval can lift; a fixed period with two approvers; findings that cannot hold; fail closed) were run through the lab's own engine, and the tables the pages show are generated from that run (`server/src/mockTable.json`; a doctor check and a test fail if it drifts). Every write is refused with 409.
 
-**Live mode (owner-run, still local).** The same engine evaluates your own calls. You **mint a real RS256 token** (a throwaway RSA key generated in memory when the server starts; the token is labelled mock-issued and is not a credential for anything), edit its claims, tamper with it, build a request, and read the decision trace: every layer's verdict in order, what stopped the call and why. You edit the policy (six rule layers, validated on save), approve as any person in a fake roster, and move a **lab clock** forward so token lifetime, approval expiry and periods can be seen. The banner says which mode you are in. Live never leaves loopback and never touches a gateway or a tenant.
+**Live mode (owner-run, still local).** The same engine evaluates your own calls. You **mint a real RS256 token** (a throwaway RSA key generated in memory when the server starts; the token is labelled mock-issued and is not a credential for anything), edit its claims, tamper with it, build a request, and read the decision trace: every layer's verdict in order, what stopped the call and why. You edit the policy (six rule layers, validated on save), approve as any person in a fake roster, and move a **lab clock** forward so token lifetime, approval expiry and periods can be seen. The Mock or Real modal the page opens with, and the mode chip, say which mode you are in. Live never leaves loopback and never touches a gateway or a tenant.
 
 What it shows:
 
@@ -98,7 +98,7 @@ Other variables: `VITE_PORT` (Vite dev server, default 7501, `npm run dev -w web
 
 ## Mock and live modes
 
-The header has a **Mock / Live** toggle on every page, and the banner and the mode chip show the same mode. Mock reads tables generated from the engine (six scripted scenarios per vertical; a scenario picker on the Evaluate tab) and is read-only: every write control is off and the API answers 409. Live drives this workspace's engine (one per vertical): it mints tokens, evaluates your calls, keeps the approvals, outbox, audit trail and lab clock, and lets you edit the policy.
+The header has a **Mock / Live** toggle on every page, and the Mock or Real modal the page opens with and the mode chip show the same mode. Mock reads tables generated from the engine (six scripted scenarios per vertical; a scenario picker on the Evaluate tab) and is read-only: every write control is off and the API answers 409. Live drives this workspace's engine (one per vertical): it mints tokens, evaluates your calls, keeps the approvals, outbox, audit trail and lab clock, and lets you edit the policy.
 
 ## Health, doctor and reset
 
@@ -107,7 +107,7 @@ npm run doctor   # 22 checks, including one real mint-hold-approve-retry cycle t
 npm run reset    # clears the default workspace (approvals, outbox, audit trail, clock, edited policy); the UI Reset also restores the diagram
 ```
 
-`GET /api/health` returns `demo-health/1`. **Status codes are honest, and the browser logs them.** An evaluation answers 200 (allow), 401 (a token that does not verify) or 403 (deny, hold, or a withheld result) and the body's `result.outcome` says which; a refused write (self-approval, a missing role, a rule refused on save) is its own 4xx (403, 404, 409, 422). A browser writes every 4xx to its console as an error message: that is expected here, because the refusals are the point of the demo. The workspace id comes in `X-Workspace`; every hop carries a W3C `traceparent`, and every write answers with the raw hops. Presenter mode: press `P` (Esc leaves); the simulation banner stays. `npm run mock-table`, `npm run talk-track` and `npm run content-pack` regenerate the generated files. See `docs/safety.md`.
+`GET /api/health` returns `demo-health/1`. **Status codes are honest, and the browser logs them.** An evaluation answers 200 (allow), 401 (a token that does not verify) or 403 (deny, hold, or a withheld result) and the body's `result.outcome` says which; a refused write (self-approval, a missing role, a rule refused on save) is its own 4xx (403, 404, 409, 422). A browser writes every 4xx to its console as an error message: that is expected here, because the refusals are the point of the demo. The workspace id comes in `X-Workspace`; every hop carries a W3C `traceparent`, and every write answers with the raw hops. Presenter mode: press `P` (Esc leaves); the Mock or Real modal is a one-time dialog per mode per browser session, and while it is open it takes every key, so close it first ("Got it" or Escape). `npm run mock-table`, `npm run talk-track` and `npm run content-pack` regenerate the generated files. See `docs/safety.md`.
 
 ## Run observability (rule 27)
 
