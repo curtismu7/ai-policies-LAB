@@ -108,7 +108,12 @@ export function createSlackBridge({
     const e = workspaces.peek(rec.ws, rec.vertical); const a = e?.approvals.find((x) => x.ref === rec.ref);
     return a ? e.approvalView(a) : null;
   };
-  async function sync(rec) {
+  // One edit at a time per message, each reading the request's state when it RUNS, so two edits can never finish out of order and leave a stale message.
+  function sync(rec) {
+    rec.chain = (rec.chain || Promise.resolve()).then(() => doSync(rec));
+    return rec.chain;
+  }
+  async function doSync(rec) {
     const view = viewOf(rec); const m = renderMessage(rec, view);
     const sig = `${m.status}|${view?.approvals.length ?? 0}`;
     if (rec.shown === sig) return;
@@ -122,7 +127,15 @@ export function createSlackBridge({
     if (!transport) { rec.state = 'failed'; rec.code = config.state === 'invalid' ? config.code : 'slack_not_connected'; event(rec, 'post', 'failed', rec.code); return; }
     try {
       const r = await transport.postMessage({ text: m.text, blocks: m.blocks });
-      rec.channel = r.channel; rec.ts = r.ts; rec.kind = transport.kind; rec.state = 'posted'; rec.code = null; rec.shown = `${m.status}|${view.approvals.length}`;
+      rec.channel = r.channel; rec.ts = r.ts; rec.kind = transport.kind;
+      if (byRef.get(refKey(rec.ws, rec.vertical, rec.ref)) !== rec) {
+        // Reset ran while the post was in flight: the message exists but nothing may act on it. Close it (best effort) and keep no nonce.
+        rec.state = 'failed'; rec.code = 'slack_not_connected';
+        const closed = renderMessage(rec, null);
+        try { await transport.updateMessage({ channel: r.channel, ts: r.ts, text: closed.text, blocks: closed.blocks }); } catch { /* the message stays; a click on it is stale_payload */ }
+        return;
+      }
+      rec.state = 'posted'; rec.code = null; rec.shown = `${m.status}|${view.approvals.length}`;
       byNonce.set(rec.nonce, rec); event(rec, 'post', 'ok', null);
     } catch (e) { rec.state = 'failed'; rec.code = e instanceof SlackError ? e.code : 'slack_unreachable'; event(rec, 'post', 'failed', rec.code); }
   }

@@ -229,3 +229,13 @@ test('hostile ids are inert: __proto__ and constructor as a stub person, a ref o
     assert.equal(({}).polluted, undefined);
   });
 });
+
+test('the events list is bounded to 50 and a refused click with no request still shows its code', async () => {
+  await withServer(async (url, { slack, app }) => {
+    await setup(url, slack, app);
+    for (let i = 0; i < 70; i++) await slack.handleInteraction({ type: 'nope' });
+    const v = await slackView(url);
+    assert.equal(v.events.length, 50); assert.ok(v.events.every((e) => e.code === 'unknown_action' || e.kind === 'post'));
+    assert.ok(!JSON.stringify(v).includes('1780000000'), 'no message address (ts) in the page data');
+  });
+});

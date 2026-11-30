@@ -64,7 +64,8 @@ export function createRealTransport({
   if (!testMode && (base.protocol !== 'https:' || !isSlackHost(base.hostname))) throw fail('slack_config_invalid');
 
   let state = 'idle'; let code = null; // idle | connecting | connected | error
-  let ws = null; let wanted = false; let attempts = 0; let timer = null; let onInteraction = null; let settle = null;
+  let ws = null; let wanted = false; let attempts = 0; let timer = null; let handshake = null; let helloAt = 0; let onInteraction = null; let settle = null;
+  const STABLE_MS = 10000; // a connection that lasted this long clears the reconnect count; one that hellos and drops at once does not
   const set = (s, c = null) => { if (state !== s || code !== c) { state = s; code = c; try { onChange({ state, code }); } catch { /* an observer never breaks the transport */ } } };
 
   async function call(method, token, body, { form = false } = {}) {
@@ -104,7 +105,7 @@ export function createRealTransport({
     if (typeof data !== 'string' || data.length > MAX_FRAME) return; // binary or oversized: dropped unread
     let m; try { m = JSON.parse(data); } catch { return; }
     if (m === null || typeof m !== 'object') return;
-    if (m.type === 'hello') { attempts = 0; set('connected'); settle?.(); return; }
+    if (m.type === 'hello') { helloAt = Date.now(); if (handshake) { clearTimeout(handshake); handshake = null; } set('connected'); settle?.(); return; }
     if (m.type === 'disconnect') { try { ws?.close(); } catch { /* closing anyway */ } return; } // the close handler reconnects
     if (typeof m.envelope_id === 'string' && m.envelope_id.length > 0 && m.envelope_id.length <= 100) {
       // Fail closed: a click is acknowledged and acted on only while the socket is open. An ack that cannot be sent means the click is dropped.
@@ -129,11 +130,16 @@ export function createRealTransport({
     let sock;
     try { sock = new WebSocketImpl(url.href); } catch { return failed('slack_ws_failed'); }
     ws = sock;
+    // every attempt (the first and each retry) has its own limit for the hello: a socket that opens and says nothing is closed, which retries (bounded)
+    handshake = setTimeout(() => { handshake = null; if (ws === sock && state !== 'connected') { try { sock.close(); } catch { /* closing */ } } }, connectTimeoutMs);
+    handshake.unref?.();
     sock.addEventListener('message', (ev) => onMessage(ev.data));
     sock.addEventListener('error', () => { /* the close event follows and carries the handling */ });
     sock.addEventListener('close', () => {
       if (ws !== sock) return;
       ws = null;
+      if (handshake) { clearTimeout(handshake); handshake = null; }
+      if (state === 'connected' && Date.now() - helloAt >= STABLE_MS) attempts = 0;
       if (wanted) retry('slack_ws_closed');
     });
     return undefined;
@@ -156,13 +162,14 @@ export function createRealTransport({
       if (wanted) return;
       onInteraction = handler; wanted = true; attempts = 0;
       const done = new Promise((res) => { settle = res; });
-      const guard = setTimeout(() => { if (state !== 'connected') { try { ws?.close(); } catch { /* closing */ } wanted = false; giveUp('slack_timeout'); } }, connectTimeoutMs);
+      // start() never waits longer than this for the first answer; the attempt itself carries on under its own limits (the call timeout, the hello limit, bounded retries)
+      const guard = setTimeout(() => settle?.(), connectTimeoutMs);
       guard.unref?.();
       connect();
       await done; clearTimeout(guard);
     },
     async stop() {
-      wanted = false; if (timer) { clearTimeout(timer); timer = null; }
+      wanted = false; if (timer) { clearTimeout(timer); timer = null; } if (handshake) { clearTimeout(handshake); handshake = null; }
       const s = ws; ws = null; try { s?.close(); } catch { /* closing */ }
       set('idle'); settle?.();
     },
@@ -172,6 +179,6 @@ export function createRealTransport({
       if (typeof r.ts !== 'string' || typeof r.channel !== 'string') throw fail('slack_bad_reply');
       return { channel: r.channel, ts: r.ts };
     },
-    async updateMessage({ channel: ch, ts, text, blocks }) { await call('chat.update', botToken, { channel: ch, ts, text, blocks, mrkdwn: false, link_names: false }); },
+    async updateMessage({ channel: ch, ts, text, blocks }) { await call('chat.update', botToken, { channel: ch, ts, text, blocks }); },
   };
 }

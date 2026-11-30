@@ -165,7 +165,7 @@ npm test    # server (node --test), web (vitest, drives the UI against the real 
 
 The shared checks are run by hand, because the scripts are not shipped into this repo's CI: `bash <AI-DEMO-Standalone>/scripts/check-drift.sh .`, `bash <AI-DEMO-Standalone>/scripts/check-css.sh .` and `node <demo-kit-base>/scripts/conformance.mjs . --new`.
 
-On Node 26: 738 tests (379 server, 325 web, 34 scripts; before the Slack channel it was 699: 348, 317, 34); the web count includes the vendored run-observability panel's own tests. On the MacBook Air, two tests that read the dotfile `.env.example` fail, because the air-test archive drops dotfiles: that is environmental, not a defect in the branch.
+On Node 26: 747 tests (388 server, 325 web, 34 scripts; before the Slack channel it was 699: 348, 317, 34); the web count includes the vendored run-observability panel's own tests. On the MacBook Air, two tests that read the dotfile `.env.example` fail, because the air-test archive drops dotfiles: that is environmental, not a defect in the branch.
 
 ## Troubleshooting
 

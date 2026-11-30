@@ -156,6 +156,8 @@ test('REAL path: after a failed post the next evaluation of the same call retrie
     fake.state.fail.set('chat.postMessage', { error: 'channel_not_found', once: true });
     const { call } = await hold();
     assert.equal((await view()).messages[0].state, 'failed');
+    assert.equal((await post(url, '/api/clock', live({ clock: { minutes: 15 } }), W)).status, 200);
+    assert.equal(fake.state.messages.length, 0, 'only an evaluation retries a failed post, not every write');
     const again = await post(url, '/api/evaluate', live({ request: call }), W);
     assert.equal(again.status, 403);
     assert.equal(fake.state.messages.length, 1); assert.equal((await view()).messages[0].state, 'posted');
@@ -179,14 +181,15 @@ test('REAL path: a refused app token, a websocket address that is not Slack, and
   });
   await withFake(async ({ real, view }) => {
     await real();
-    assert.deepEqual([(await view()).state, (await view()).error], ['error', 'slack_timeout']);
-  }, { fakeOpts: { hello: false }, transport: { connectTimeoutMs: 300 } });
+    await waitFor(async () => (await view()).state === 'error', 'the error for a Slack that never says hello', 6000);
+    assert.equal((await view()).error, 'slack_ws_closed'); // each silent socket was closed after the hello limit and retried, then the bounded retries ended
+  }, { fakeOpts: { hello: false }, transport: { connectTimeoutMs: 200 } });
 });
 
 test('REAL path: the Slack settings are write-only: no answer, error, state, run record or output carries a token, the channel id, a Slack user id or the socket ticket', async () => {
   const out = []; const w1 = process.stdout.write.bind(process.stdout); const w2 = process.stderr.write.bind(process.stderr);
   process.stdout.write = (c, ...r) => { out.push(String(c)); return w1(c, ...r); }; process.stderr.write = (c, ...r) => { out.push(String(c)); return w2(c, ...r); };
-  const secrets = [FAKE_BOT, FAKE_APP, FAKE_CHANNEL, 'FAKE-TICKET-TEST', ...Object.values(U)];
+  const secrets = [FAKE_BOT, FAKE_APP, FAKE_CHANNEL, 'FAKE-TICKET-TEST', '1780000001.', ...Object.values(U)]; // the last is the message address (ts)
   try {
     await withFake(async ({ url, fake, real, hold, view, approvals }) => {
       const seen = [];
@@ -233,4 +236,28 @@ test('REAL path: back to Mock closes the socket and the allowance; a click after
     await new Promise((r) => setTimeout(r, 100));
     assert.equal((await approvals())[0].status, 'pending');
   });
+});
+
+test('REAL path: Reset while a post is in flight closes that message and keeps no click handle for it', async () => {
+  await withFake(async ({ url, fake, real, hold, view, app }) => {
+    await real();
+    fake.state.fail.set('chat.postMessage', { delayMs: 300, once: true });
+    const pending = hold();
+    await waitFor(() => fake.state.calls.some((c) => c.method === 'chat.postMessage'), 'the post to start');
+    assert.equal((await post(url, '/api/reset', {}, W)).status, 200);
+    await pending;
+    await waitFor(() => fake.state.messages[0]?.edits === 1, 'the in-flight message to be closed');
+    assert.match(fake.state.messages[0].text, /^Closed: the lab was reset/); assert.ok(!fake.state.messages[0].blocks.some((b) => b.type === 'actions'));
+    assert.deepEqual((await view()).messages, []);
+    assert.equal(app.locals.slack._debug.records(), 0);
+  });
+});
+
+test('REAL path: Slack that says hello and drops every time ends in an error after the bounded retries', async () => {
+  await withFake(async ({ fake, real, view }) => {
+    await real();
+    await waitFor(async () => (await view()).state === 'error', 'the error', 8000);
+    assert.equal((await view()).error, 'slack_ws_closed');
+    assert.equal(fake.state.calls.filter((c) => c.method === 'apps.connections.open').length, 3, 'one try and two retries');
+  }, { fakeOpts: { closeAfterHello: true } });
 });

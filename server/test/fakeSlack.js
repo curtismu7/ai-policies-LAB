@@ -30,7 +30,7 @@ function parseFrames(buf) {
   return { out, rest: buf.subarray(o) };
 }
 
-export async function startFakeSlack({ botToken = FAKE_BOT, appToken = FAKE_APP, channel = FAKE_CHANNEL, hello = true } = {}) {
+export async function startFakeSlack({ botToken = FAKE_BOT, appToken = FAKE_APP, channel = FAKE_CHANNEL, hello = true, closeAfterHello = false } = {}) {
   const state = { calls: [], messages: [], acks: [], sockets: new Set(), fail: new Map(), wsUrlOverride: null, helloOn: hello, ticket: 'FAKE-TICKET-TEST' };
   let ts = 0;
   const server = http.createServer((req, res) => {
@@ -44,6 +44,9 @@ export async function startFakeSlack({ botToken = FAKE_BOT, appToken = FAKE_APP,
       const json = (obj, status = 200, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json', ...headers }); res.end(JSON.stringify(obj)); };
       const failure = state.fail.get(method);
       if (failure) { if (failure.once) state.fail.delete(method); if (failure.status) return json(failure.body ?? {}, failure.status, failure.headers); if (failure.hang) return undefined; if (failure.error) return json({ ok: false, error: failure.error }); }
+      if (failure?.delayMs) return setTimeout(respond, failure.delayMs);
+      return respond();
+      function respond() {
       const needs = method === 'apps.connections.open' ? 'app' : 'bot';
       if (auth !== needs) return json({ ok: false, error: 'invalid_auth' });
       if (method === 'apps.connections.open') return json({ ok: true, url: state.wsUrlOverride ?? `ws://127.0.0.1:${server.address().port}/link?ticket=${state.ticket}` });
@@ -59,6 +62,7 @@ export async function startFakeSlack({ botToken = FAKE_BOT, appToken = FAKE_APP,
         m.text = body.text; m.blocks = body.blocks; m.edits += 1; return json({ ok: true });
       }
       return json({ ok: false, error: 'unknown_method' });
+      }
     });
   });
   server.on('upgrade', (req, socket) => {
@@ -77,6 +81,7 @@ export async function startFakeSlack({ botToken = FAKE_BOT, appToken = FAKE_APP,
     socket.on('close', () => state.sockets.delete(socket));
     socket.on('error', () => state.sockets.delete(socket));
     if (state.helloOn) socket.write(frame(JSON.stringify({ type: 'hello', num_connections: 1 })));
+    if (closeAfterHello) setTimeout(() => socket.destroy(), 20);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
