@@ -113,6 +113,14 @@
       ]
     },
     {
+      "id": "slack-channel",
+      "term": "The Slack approval channel (the lab's own)",
+      "definition": "A held call is posted to Slack with Approve and Deny, and a click from a person the lab has mapped to an approver is decided by the lab's own engine. By default Slack is an in-process stub, so it runs offline; the owner can point it at his own workspace (Slack Web API plus Socket Mode, outbound only). It is the lab's channel, not how Privilege delivers to Slack (on our tenant that delivery never fired), and nothing here has been run against real Slack until the owner does. The deck's claim that requests reach approvers as a Slack DM is a Ping release claim, UNVERIFIED on our tenant; the channel itself is lab-invented.",
+      "aliases": [
+        "Slack approvals"
+      ]
+    },
+    {
       "id": "lab-clock",
       "term": "The lab clock",
       "definition": "A clock the visitor advances so approval expiry, periods and token lifetime can be seen. It only moves forward. Lab-invented.",
@@ -245,6 +253,20 @@
       "terms": [
         "end-user-scope",
         "fail-closed"
+      ]
+    },
+    {
+      "id": "try-slack",
+      "label": "Approve from Slack (stub)",
+      "description": "In Real, evaluate the hold, then on the Approvals tab click Approve in Slack as a stranger, as the requester and as an approver: each refusal is named, and the approver's click decides the request through the same engine. Real Slack is the owner's to run.",
+      "group": "try-it",
+      "action": {
+        "type": "route",
+        "href": "/#approvals"
+      },
+      "terms": [
+        "slack-channel",
+        "bound-approval"
       ]
     },
     {

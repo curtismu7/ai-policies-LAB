@@ -4,9 +4,9 @@ import { allPassed, runChecks } from '../src/doctor.js';
 import { MOCK_TABLE } from '../src/mockTable.js';
 
 test('every doctor check passes on a clean default environment', async () => {
-  const c = await runChecks({ env: { HOME: '/nonexistent' } });
+  const c = await runChecks({ env: { HOME: '/nonexistent' }, slackEnvFile: '/nonexistent/.env' });
   assert.ok(allPassed(c), JSON.stringify(c.filter((x) => x.level === 'fail')));
-  for (const id of ['node', 'mode', 'bind', 'port-range', 'settings-file', 'policies', 'token', 'canonical', 'scenarios', 'mock-table', 'story-tokens', 'verticals', 'story-hosts', 'story-keys', 'masking', 'mock-masking', 'diagrams', 'netguard', 'tenant']) assert.ok(c.some((x) => x.id === id), id);
+  for (const id of ['node', 'mode', 'bind', 'port-range', 'settings-file', 'policies', 'token', 'canonical', 'scenarios', 'mock-table', 'slack', 'story-tokens', 'verticals', 'story-hosts', 'story-keys', 'masking', 'mock-masking', 'diagrams', 'netguard', 'tenant']) assert.ok(c.some((x) => x.id === id), id);
 });
 
 test('a port outside 7500-7549 fails, and a wildcard bind needs the opt-in', async () => {
@@ -39,4 +39,13 @@ test('the settings file: absent is fine, a world-readable one is flagged, its va
     fs.chmodSync(f, 0o600);
     assert.equal((await runChecks({ env: { STANDALONE_ENV: f } })).find((x) => x.id === 'settings-file').level, 'pass');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the Slack check reports only the state: none, ready, or half-set; no value is ever printed', async () => {
+  const slack = async (env) => (await runChecks({ env, slackEnvFile: '/nonexistent/.env' })).find((x) => x.id === 'slack');
+  const none = await slack({}); assert.equal(none.level, 'pass'); assert.match(none.detail, /in-process stub/);
+  const ready = await slack({ SLACK_BOT_TOKEN: 'xoxb-FAKE-TEST-ONLY-not-a-token', SLACK_APP_TOKEN: 'xapp-FAKE-TEST-ONLY-not-a-token', SLACK_CHANNEL_ID: 'CFAKETEST01', SLACK_APPROVERS: 'UFAKEAPPR1=approver:2' });
+  assert.equal(ready.level, 'pass'); assert.match(ready.detail, /1 Slack user\(s\) mapped/); assert.ok(!/FAKE|CFAKE|UFAKE/.test(JSON.stringify(ready)));
+  const half = await slack({ SLACK_BOT_TOKEN: 'xoxb-FAKE-TEST-ONLY-not-a-token' });
+  assert.equal(half.level, 'info'); assert.match(half.detail, /OFF/); assert.ok(!/FAKE/.test(JSON.stringify(half)));
 });

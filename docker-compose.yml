@@ -1,7 +1,7 @@
 # OrbStack:  HOST_PORT=7500 docker compose up --build -d   ->  http://127.0.0.1:7500
 # The server binds 0.0.0.0 INSIDE the container (AIPLAB_BIND is the opt-in), but the port is published on loopback only.
 # Do not change the 127.0.0.1 below. HOST_PORT must stay in 7500-7549. AIP_LAB_MODE=live opens the page in Live mode
-# (still loopback, no outbound). Mock is the default.
+# (still loopback, no outbound unless the optional Privilege gateway or Slack settings are set). Mock is the default.
 name: ai-policies-lab
 
 services:
@@ -16,6 +16,12 @@ services:
       AIP_LAB_MODE: ${AIP_LAB_MODE:-mock}
       # The name the family lab-proxy (https://local.ping-devops.com:8443) sends in Host; loopback always works.
       LAB_ALLOWED_HOSTS: ${LAB_ALLOWED_HOSTS:-ai-policies-lab.local.ping-devops.com}
+      # The optional Slack approval channel (docs/slack-setup.md): compose reads these four from this lab's own untracked `.env` beside this file. Empty = the in-process stub.
+      # Only these four names are passed in (never the whole file). Write-only: no API returns them and nothing logs them. Only Real mode ever uses them, and then only slack.com is reachable.
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
+      SLACK_APP_TOKEN: ${SLACK_APP_TOKEN:-}
+      SLACK_CHANNEL_ID: ${SLACK_CHANNEL_ID:-}
+      SLACK_APPROVERS: ${SLACK_APPROVERS:-}
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

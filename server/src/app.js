@@ -25,7 +25,9 @@ import { maskDeep, maskProse } from './mask.js';
 import { buildMethodTable, charsetProblem, isPageAddress, methodNotAllowed } from './shared/hygiene.js';
 import { readFileSettings, doorConfig, createRealDoor } from './gatewayReal.js';
 import { traceFromDoor } from './gatewayTrace.js';
-import { setAllowedOrigins } from './netguard.js';
+import { setAllowedDomains, setAllowedOrigins } from './netguard.js';
+import { createSlackBridge } from './slackBridge.js';
+import { createRealTransport } from './slackTransport.js';
 import { RunObsError } from './runObservability.js';
 import { createRunLog, mockRecord, realRecord, reportFailure, safely } from './runObs.js';
 
@@ -48,7 +50,7 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 // Every /api route the lab has and the methods it takes: ONE table, used for the 405 (with Allow) and nowhere else. ":name" matches one path segment; HEAD is allowed wherever
 // GET is. /api/health is not listed: its router answers its own 405. A path that is not in the table is a 404, never a 405.
 export const API_ROUTES = {
-  '/api/story': ['GET'], '/api/diagram': ['GET'], '/api/info': ['GET'], '/api/jwks': ['GET'], '/api/state': ['GET'], '/api/mode': ['POST'], '/api/gateway-check': ['POST'], '/api/run-observability': ['GET'],
+  '/api/story': ['GET'], '/api/diagram': ['GET'], '/api/info': ['GET'], '/api/jwks': ['GET'], '/api/state': ['GET'], '/api/mode': ['POST'], '/api/gateway-check': ['POST'], '/api/run-observability': ['GET'], '/api/slack': ['GET'], '/api/slack/stub-click': ['POST'],
   '/api/canonicalize': ['POST'], '/api/evaluate': ['POST'], '/api/token': ['POST'], '/api/clock': ['POST'], '/api/reset': ['POST'],
   '/api/approvals/:ref/decision': ['POST'],
   '/api/policies/:layer': ['PUT'],
@@ -56,7 +58,7 @@ export const API_ROUTES = {
 };
 const METHODS_OF = buildMethodTable(API_ROUTES);
 
-export function createApp({ health = createHealth(), configFile = CONFIG, workspaces = createWorkspaces(), table = MOCK_TABLE, webDist = WEB_DIST, env = process.env, allowedHosts = parseAllowedHosts(env), port = resolvePort(env), runLog = createRunLog() } = {}) {
+export function createApp({ health = createHealth(), configFile = CONFIG, workspaces = createWorkspaces(), table = MOCK_TABLE, webDist = WEB_DIST, env = process.env, allowedHosts = parseAllowedHosts(env), port = resolvePort(env), runLog = createRunLog(), slackConfig = { state: 'none' }, slackLog = () => {}, slackMakeReal } = {}) {
   const app = express();
   app.disable('x-powered-by');
   // Defence in depth: every JSON answer, from any handler and any status, is masked for credential-shaped values and keys before it leaves. The answers that hold only the
@@ -91,15 +93,26 @@ export function createApp({ health = createHealth(), configFile = CONFIG, worksp
   let current = defaultMode();
   const toSource = (m) => (m === 'live' ? 'real' : m);
   const toMode = (s) => (s === 'real' ? 'live' : s);
+  // The Slack approval channel (slackBridge.js). `slackConfig` comes ONLY from index.js (the lab's own untracked .env): a test or an embedding that does not pass one gets the
+  // in-process stub, so nothing here can reach the real Slack by accident. Real mode switches the channel on, Mock switches it off.
+  const slack = createSlackBridge({
+    config: slackConfig, workspaces, log: slackLog, setAllowedDomains,
+    ...(slackMakeReal ? { makeReal: slackMakeReal } : { makeReal: (cfg, onChange) => createRealTransport({ botToken: cfg.botToken, appToken: cfg.appToken, channel: cfg.channel, onChange }) }),
+    decide: ({ ws: wsId, vertical, cast, params }) => runAction({ ws: wsId, workspaces, vertical, cast, op: 'decide', params, route: { method: 'POST', url: 'slack://interactive' }, observe: (r) => runLog.live(r) }),
+  });
+  app.locals.slack = slack;
+  app.locals.slackReady = current === 'live' ? slack.setLive(true).catch(() => reportFailure('slack-start', new Error('slack_start'))) : Promise.resolve();
   api.get('/info', (_req, res) => { noStore(res); labData(res); res.json({ mode: current, source: toSource(current), realAvailable: true, realReason: null, modes: ['mock', 'live'], simulated: true, release: '2026-11-02', unverified: true }); });
   // Rule 19: switching is server-side. The body is exactly { source: "mock" | "real" }.
-  api.post('/mode', (req, res) => {
+  api.post('/mode', async (req, res) => {
     noStore(res); labData(res);
     const b = isObj(req.body) ? req.body : {};
     const next = b.source;
     if (next !== 'mock' && next !== 'real') return res.status(400).json({ error: 'bad_mode', detail: 'source must be exactly "mock" or "real"' });
     if (!Object.keys(b).every((k) => k === 'source')) return res.status(400).json({ error: 'unknown_field', detail: 'the body takes only source' });
     current = toMode(next);
+    // The answer never waits on Slack: the page reads the channel's state from GET /api/slack (a test awaits app.locals.slackReady).
+    app.locals.slackReady = slack.setLive(current === 'live').catch(() => reportFailure('slack-mode', new Error('slack_mode')));
     return res.json({ mode: current, source: toSource(current), realAvailable: true, realReason: null });
   });
 
@@ -197,7 +210,7 @@ export function createApp({ health = createHealth(), configFile = CONFIG, worksp
 
   // Every write: Live only, strict top-level keys, one trace, hops, and the whole fresh state back.
   const write = (method, route, { op, keys, params }) => {
-    api[method](route, (req, res, next) => {
+    api[method](route, async (req, res, next) => {
       const id = ws(req, res); if (!id) return;
       noStore(res);
       try {
@@ -208,6 +221,9 @@ export function createApp({ health = createHealth(), configFile = CONFIG, worksp
         if (!Object.keys(req.body).every((k) => ['mode', 'vertical', ...keys].includes(k))) return res.status(400).json({ error: 'unknown_field', detail: 'the body carries a field the lab does not take' });
         const vertical = verticalOf(req);
         const r = runAction({ ws: id, workspaces, vertical, cast: castFor(req), op, params: params(req), traceparent: req.headers.traceparent, route: { method: method.toUpperCase(), url: `/api${route}` }, observe: (r) => runLog.live(r) });
+        // The Slack channel follows every write of this workspace: a new hold on the slack channel is posted (an evaluation retries a post that failed), a request decided or
+        // expired in the lab has its message edited. Slack being slow or down never changes the answer below; the page reads the channel's state from GET /api/slack.
+        try { await slack.afterAction({ ws: id, vertical, cast: castFor(req), engine: workspaces.peek(id, vertical), retry: op === 'evaluate' }); } catch (err) { reportFailure('slack-after-action', err); }
         res.set('traceparent', r.traceparent);
         const common = { workspace: id, mode, vertical, hops: r.hops, hopsTruncated: r.hopsTruncated, traceId: r.traceId, state: r.state };
         // Honest status codes: an evaluation answers 200 (allow), 401 (a token that does not verify) or 403 (deny, hold, withhold), and says which in the body. A refusal by
@@ -231,7 +247,30 @@ export function createApp({ health = createHealth(), configFile = CONFIG, worksp
   write('post', '/policies/:layer/reset', { op: 'resetPolicy', keys: [], params: (req) => ({ layer: idParam(req, 'layer') }) });
 
   // Reset clears this workspace's engines (requests, grants, receipts, platform state, outbox, audit, the clock) and nothing else.
-  api.post('/reset', (req, res) => { const id = ws(req, res); if (!id) return; noStore(res); workspaces.reset(id); return res.json({ reset: 'ok', workspace: id }); });
+  api.post('/reset', async (req, res) => {
+    const id = ws(req, res); if (!id) return; noStore(res);
+    workspaces.reset(id);
+    try { await slack.dropWorkspace(id); } catch (err) { reportFailure('slack-reset', err); } // the old buttons are closed: a click on one is stale_payload
+    return res.json({ reset: 'ok', workspace: id });
+  });
+
+  // The Slack approval channel's state for this workspace: words and counts only (never a token, an id or a message address). Stub clicks are writes: Real only, same-origin, strict keys.
+  api.get('/slack', (req, res) => {
+    const id = ws(req, res); if (!id) return;
+    noStore(res); labData(res);
+    if (!Object.keys(req.query).every((k) => k === 'vertical')) return res.status(400).json({ error: 'unknown_field', detail: 'the query carries a parameter the lab does not take' });
+    return res.json({ mode: current, ...slack.view(id, verticalOf(req), castFor(req)) });
+  });
+  api.post('/slack/stub-click', async (req, res) => {
+    const id = ws(req, res); if (!id) return;
+    noStore(res);
+    const b = bodyOf(req);
+    if (!Object.keys(b).every((k) => ['mode', 'vertical', 'ref', 'decision', 'as'].includes(k))) return res.status(400).json({ ok: false, error: 'unknown_field', detail: 'the body carries a field the lab does not take' });
+    if (modeOf(b.mode) !== 'live' || current !== 'live') return res.status(409).json({ ok: false, error: 'mock_is_read_only', detail: 'the Slack stub clicks only in Real mode' });
+    let r;
+    try { r = await slack.stubClick({ ws: id, vertical: verticalOf(req), ref: b.ref, decision: b.decision, as: b.as }); } catch (err) { reportFailure('slack-stub-click', err); r = { ok: false, code: 'internal_error', status: 500 }; }
+    return res.status(r.http || (r.ok ? 200 : 500)).json({ ok: r.ok, ...(r.ok ? { duplicate: r.duplicate === true, approval: r.approval ?? null } : { error: r.code }) });
+  });
   api.use((_req, res) => res.status(404).json({ error: 'not_found' }));
   app.use('/api', api);
 

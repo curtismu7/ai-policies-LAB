@@ -1,6 +1,8 @@
 // Preflight checks shared by `npm run doctor` and GET /api/health. Never prints a secret, needs no network.
 // Each check: { id, level: 'pass' | 'info' | 'fail', detail }.
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { assertBindAllowed, bindHost, portProblem, scanHosts, scanKeys, DEFAULT_PORT, PORT_MIN, PORT_MAX } from './safety.js';
 import { netguardSelfTest } from './netguard.js';
 import { DEFAULT_CAST, DEFAULT_VERTICAL, VERTICALS, unfilled } from './cast.js';
@@ -18,10 +20,13 @@ import { MOCK_TABLE } from './mockTable.js';
 import { settingsPath } from './settings.js';
 import { mint, verifyToken } from './token.js';
 import { normalizeArguments } from './canon.js';
+import { describeConfig, readSlackConfig, slackValuesFrom } from './slackConfig.js';
+
+const LAB_ENV = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.env');
 
 export const settingsFile = (env = process.env) => (env.STANDALONE_ENV ? env.STANDALONE_ENV : settingsPath(env));
 
-export async function runChecks({ env = process.env, table = MOCK_TABLE } = {}) {
+export async function runChecks({ env = process.env, table = MOCK_TABLE, slackEnvFile = LAB_ENV } = {}) {
   const checks = [];
   const add = (id, level, detail) => checks.push({ id, level, detail });
 
@@ -89,7 +94,14 @@ export async function runChecks({ env = process.env, table = MOCK_TABLE } = {}) 
   const ng = await netguardSelfTest();
   add('netguard', ng.ok ? 'pass' : 'fail', ng.ok ? `blocked fetch, socket, socket-by-IP, dns lookup, dns resolve and udp to a non-loopback host (${ng.blocked}/6)` : ng.detail);
 
-  add('tenant', 'pass', 'simulated only: no tenant; the only outbound call is the optional Privilege gateway check in Real, to the one origin you set (APL_GW_URL), with an agent key from the shared settings file; every product claim is UNVERIFIED on our tenant');
+  // The Slack approval channel: only the STATE is reported, never a value. No settings is the normal, offline case.
+  const slack = describeConfig(readSlackConfig(slackValuesFrom(env, slackEnvFile)));
+  add('slack', slack.state === 'invalid' ? 'info' : 'pass',
+    slack.state === 'none' ? 'no Slack settings: Real mode uses the in-process stub (nothing leaves this machine)'
+      : slack.state === 'ready' ? `both Slack tokens and a channel are set (values never shown); ${slack.mapped} Slack user(s) mapped; used in Real mode only, to slack.com only`
+        : `the Slack settings are half set or malformed (${slack.why}): the Slack channel stays OFF in Real mode (slack_config_invalid)`);
+
+  add('tenant', 'pass', 'simulated only: no tenant; the only outbound calls are, in Real only, the optional Privilege gateway check (the one origin you set, APL_GW_URL, with an agent key from the shared settings file) and the optional Slack channel (slack.com only, with tokens from the lab\'s own .env); every product claim is UNVERIFIED on our tenant');
   return checks;
 }
 

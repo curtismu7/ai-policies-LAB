@@ -33,11 +33,11 @@ export const TABS = [
 // product claim stays "Ping release claim, UNVERIFIED on our tenant". Until the server has answered which mode it holds (and if that fails) the modal shows nothing (mode null).
 const MODE_LINES = {
   mock: "Everything here is simulated: tables from the lab's own evaluation engine, read-only, with no real gateway, identity provider, chat tool, ticket system or tenant touched. Every product claim is a Ping release claim, UNVERIFIED on our tenant (release 2026-11-02); rule formats and hashes are the lab's own.",
-  real: "Live: the lab's own local engine, still a simulation, evaluates your calls against RS256 tokens you mint here (throwaway key, loopback only). The only real call is the optional Privilege gateway check, made when its settings are present; every product claim is still a Ping release claim, UNVERIFIED on our tenant.",
+  real: "Live: the lab's own local engine, still a simulation, evaluates your calls against RS256 tokens you mint here (throwaway key, loopback only). The real calls are the optional Privilege gateway check (when its settings are present) and the optional Slack approval channel: with no Slack settings the channel is an in-process stub and nothing leaves this machine; with the owner's own Slack tokens in the lab's .env the lab posts the held call to ONE Slack channel and takes the button click over an outbound websocket (only slack.com is reachable), and the lab's own engine still decides. Ping push, Jira and ServiceNow stay simulated. Every product claim is still a Ping release claim, UNVERIFIED on our tenant.",
 };
 // The tabs that run or show the engine: the run panel (rule 27) and the last action sit under them, not under the diagram or the talk track.
 const WORKING_TABS = ["evaluate", "policies", "approvals", "where", "closed"];
-const PRESENTER_TALK = { evaluate: ["say-first", "two-controls", "four-layers"], policies: ["four-layers"], approvals: ["hold", "bound", "period"], where: ["where", "hard"], closed: ["closed"], diagram: ["why-ai-policies"] };
+const PRESENTER_TALK = { evaluate: ["say-first", "two-controls", "four-layers"], policies: ["four-layers"], approvals: ["hold", "bound", "slack", "period"], where: ["where", "hard"], closed: ["closed"], diagram: ["why-ai-policies"] };
 
 const THEME_KEY = "aip.theme";
 const FONT_KEY = "aip.font";

@@ -172,3 +172,9 @@ code { overflow-wrap: anywhere; }
 .gwhop__panel { margin-top: 16px; }
 /* The run-observability panel (rule 27) sits under the tab content with the same gap the panels have. */
 .obs { margin: 16px 0 0; }
+
+/* The Slack approval channel (Approvals tab). Sizes are the page's (no font below 0.8125rem); colours are tokens; selection stays neutral. */
+.slackmsg { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); min-width: 0; }
+.slackmsg[data-state="failed"] { border-color: var(--danger-text); }
+.slackmsg__body { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.875rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.slackpanel .tag, .slackpanel .tbl, .slackpanel .muted, .slackpanel .field-error { font-size: 0.8125rem; } /* the type floor: this panel's chips and notes are never below 13px */

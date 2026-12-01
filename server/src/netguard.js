@@ -9,7 +9,12 @@ let active = null;
 
 let allowedOrigins = new Set();
 export function setAllowedOrigins(origins) { allowedOrigins = new Set(origins ?? []); }
-const originAllowed = (hostname) => [...allowedOrigins].some((o) => { try { return new URL(o).hostname === hostname; } catch { return false; } });
+// Domain allowances (the Slack channel): `slack.com` and every `*.slack.com`, nothing that merely ends in the same letters (`evilslack.com`). The list is empty
+// except while Real mode holds both Slack tokens (slackBridge.js sets and clears it).
+let allowedDomains = [];
+export function setAllowedDomains(domains) { allowedDomains = (domains ?? []).map((d) => String(d).toLowerCase().replace(/^\./, '')); }
+export const domainAllowed = (hostname) => { const h = String(hostname).toLowerCase().replace(/\.$/, ''); return allowedDomains.some((d) => h === d || h.endsWith(`.${d}`)); };
+const originAllowed = (hostname) => domainAllowed(hostname) || [...allowedOrigins].some((o) => { try { return new URL(o).hostname === hostname; } catch { return false; } });
 
 export function installNetguard() {
   if (active) return active;

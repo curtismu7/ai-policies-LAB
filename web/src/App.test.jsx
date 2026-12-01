@@ -268,7 +268,10 @@ describe("Real-or-mock modal", () => {
     await waitFor(() => expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real"), T);
     expect(screen.getByTestId("mode-modal")).toHaveTextContent(/REAL/);
     expect(screen.getByTestId("mode-modal")).toHaveTextContent(/still a simulation/);
-    expect(screen.getByTestId("mode-modal")).toHaveTextContent(/only real call is the optional Privilege gateway check/);
+    expect(screen.getByTestId("mode-modal")).toHaveTextContent(/real calls are the optional Privilege gateway check/);
+    expect(screen.getByTestId("mode-modal")).toHaveTextContent(/Slack approval channel: with no Slack settings the channel is an in-process stub and nothing leaves this machine/);
+    expect(screen.getByTestId("mode-modal")).toHaveTextContent(/only slack\.com is reachable/);
+    expect(screen.getByTestId("mode-modal")).toHaveTextContent(/Ping push, Jira and ServiceNow stay simulated/);
     expect(screen.getByTestId("mode-modal")).toHaveTextContent(/UNVERIFIED on our tenant/);
     fireEvent.click(screen.getByTestId("mode-modal-ok"));
     await screen.findByTestId("run-hold", {}, T); await settle();

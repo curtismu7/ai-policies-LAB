@@ -11,11 +11,12 @@ export const newEngine = (cast = C) => new Engine(cast);
 
 // The run log writes one stdout line per Live decision (rule 27): the tests that are not about those lines get a silent writer, so the CI log stays readable.
 export const silentRunLog = () => createRunLog({ write: () => {} });
-export async function withServer(fn, { configFile = '/nonexistent/customer.config.json', workspaces = createWorkspaces(), webDist, env, runLog = silentRunLog() } = {}) {
+export async function withServer(fn, { configFile = '/nonexistent/customer.config.json', workspaces = createWorkspaces(), webDist, env, runLog = silentRunLog(), slackConfig, slackMakeReal } = {}) {
   const health = createHealth({ runChecks: async () => [], intervalMs: 3_600_000 });
   await health.ready;
-  const { server, url } = await startHttpServer({ port: 0, host: '127.0.0.1', app: createApp({ health, configFile, workspaces, runLog, ...(webDist ? { webDist } : {}), ...(env ? { env } : {}) }) });
-  try { await fn(url.replace(/\/$/, ''), { workspaces }); } finally { health.stop(); await new Promise((res) => server.close(res)); }
+  const app = createApp({ health, configFile, workspaces, runLog, ...(webDist ? { webDist } : {}), ...(env ? { env } : {}), ...(slackConfig ? { slackConfig } : {}), ...(slackMakeReal ? { slackMakeReal } : {}) });
+  const { server, url } = await startHttpServer({ port: 0, host: '127.0.0.1', app });
+  try { await fn(url.replace(/\/$/, ''), { workspaces, app, slack: app.locals.slack }); } finally { await app.locals.slack.setLive(false); health.stop(); server.closeAllConnections?.(); await new Promise((res) => server.close(res)); }
 }
 
 export const post = (url, path, body, headers = {}) => fetch(`${url}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: url, ...headers }, body: JSON.stringify(body) });

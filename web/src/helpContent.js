@@ -16,6 +16,13 @@ export const HELP_SECTIONS = [
     ]
   },
   {
+    heading: "The Slack approval channel",
+    body: [
+      "On the Approvals tab a held call whose rule sends it by Slack is posted as a message with Approve and Deny. In Mock nothing is posted. In Real with no Slack settings the lab uses an in-process stub: click as a stranger, as the requester or as an approver and see each refusal in words. With the owner's own tokens in the lab's .env, Real posts to one real Slack channel and the click arrives over an outbound websocket; the lab's own engine still decides.",
+      "Nothing here has been run against real Slack until the owner follows docs/slack-setup.md. This is the lab's own channel, not how Privilege delivers to Slack. Ping push, Jira and ServiceNow stay simulated."
+    ]
+  },
+  {
     heading: "How to use the page",
     body: [
       "Tabs: Evaluate, Policies, Approvals, Where it runs, Fail closed, Diagram, Talk track. In Mock, Evaluate steps through six scripted scenarios — pick a scenario, then step through it; Mock is read-only and every write is refused with 409.",
