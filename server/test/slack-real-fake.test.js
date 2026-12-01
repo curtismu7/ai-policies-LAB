@@ -69,23 +69,31 @@ test('REAL path: a click from a user who is not mapped, the requester, a weak si
   await withFake(async ({ fake, real, hold, view, approvals }) => {
     await real(); await hold();
     const msg = structuredClone(fake.state.messages[0]); // the buttons as posted (the fake's own copy is edited later)
+    // Events are kept in the order they happened and include the message edits, whose own event lands when chat.update returns (after a click's). So look at CLICK events only:
+    // the last event overall is not "the last click" (that assumption made this test fail on a slow CI runner).
+    const clicks = async () => (await view()).events.filter((e) => e.kind === 'click');
     const refused = async (user, code, over = {}) => {
-      const n = (await view()).events.filter((e) => e.kind === 'click').length;
+      const n = (await clicks()).length;
       fake.click(msg, { user, ...over });
-      await waitFor(async () => (await view()).events.filter((e) => e.kind === 'click').length === n + 1, `a refused click ${code}`);
-      assert.equal((await view()).events.at(-1).code, code); assert.equal((await approvals())[0].status, 'pending');
+      await waitFor(async () => (await clicks()).length === n + 1, `a refused click ${code}`);
+      assert.equal((await clicks()).at(-1).code, code); assert.equal((await approvals())[0].status, 'pending');
     };
     await refused(U.stranger, 'user_not_mapped');
     await refused(U.requester, 'self_approval');
     await refused(U.weak, 'auth_too_weak'); // mapped as an approver, but declares no level: Slack alone is level 1 and the default hold asks for 2
     fake.interactive({ type: 'block_actions', user: { id: U.approver }, channel: { id: 'COTHER00001' }, container: { message_ts: msg.ts }, actions: [{ action_id: 'aip_approve', value: msg.blocks.find((b) => b.type === 'actions').elements[0].value }] });
-    await waitFor(async () => (await view()).events.at(-1).code === 'stale_payload', 'a stale payload');
+    await waitFor(async () => (await clicks()).at(-1)?.code === 'stale_payload', 'a stale payload');
     assert.equal(fake.state.messages[0].edits, 0, 'nothing was edited by any refusal');
     // two clicks, one envelope each: the second is the idempotent duplicate and counts once
+    fake.state.fail.set('chat.update', { delayMs: 150, once: true }); // slow Slack: the first click's edit lands AFTER the second click was handled, so the edit is the newest event
     fake.click(msg, { user: U.approver });
     await waitFor(async () => (await approvals())[0].status === 'approved', 'approval');
     fake.click(msg, { user: U.approver });
-    await waitFor(async () => (await view()).events.at(-1).result === 'duplicate' || (await view()).events.at(-1).code === 'stale_payload' || (await view()).events.at(-1).code === 'already_decided', 'the second click handled');
+    await waitFor(async () => (await clicks()).some((e) => e.result === 'duplicate'), 'the second click handled as a duplicate');
+    await waitFor(() => fake.state.messages[0].edits === 1, 'the edit');
+    await waitFor(async () => (await view()).events.at(-1).kind === 'edit', 'the edit event');
+    assert.deepEqual((await clicks()).map((e) => e.result).slice(-2), ['accepted', 'duplicate']);
+    assert.equal(fake.state.messages[0].edits, 1, 'the duplicate edited nothing');
     assert.equal((await approvals())[0].approvals.length, 1);
   });
 });
