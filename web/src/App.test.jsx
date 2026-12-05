@@ -46,10 +46,14 @@ beforeEach(async () => { sessionStorage.clear(); /* the modal shows once per mod
 
 const T = { timeout: 20000 };
 const mount = async () => { render(<App />); await screen.findByTestId("scenario-four-layers", {}, T); };
-const tab = (name) => userEvent.click(within(screen.getByRole("navigation", { name: "Lab sections" })).getByRole("link", { name }));
-const click = (id, value) => (value === undefined ? userEvent.click(screen.getByTestId(id)) : userEvent.selectOptions(screen.getByTestId(id), value));
-const live = async () => { await click("mode-select", "real"); await waitFor(() => expect(screen.getByTestId("mode")).toHaveTextContent(/^Live$/)); await screen.findByTestId("run-hold", {}, T); };
+const tab = (name) => userEvent.click(within(document.querySelector(".top-menu__row > .shell-bar__nav")).getByRole("link", { name }));
+const click = (id, value) => {
+  const target = screen.getByTestId(id);
+  return value === undefined || target.tagName === "BUTTON" ? userEvent.click(target) : userEvent.selectOptions(target, value);
+};
+const live = async () => { await click("mode-real"); await waitFor(() => expect(screen.getByTestId("mode")).toHaveTextContent(/^Live$/)); await screen.findByTestId("run-hold", {}, T); };
 const pick = (id, value) => userEvent.selectOptions(screen.getByTestId(id), value);
+const chooseMode = (source) => userEvent.click(screen.getByTestId(source === "real" ? "mode-real" : "mode-mock"));
 // Click a quick start and wait for ITS answer: the evaluate request must have been sent and answered (a decision from an earlier click may still be on the page, and the
 // button only turns disabled after React has rendered, so neither is proof that this run has finished).
 const evaluations = () => seen.filter((x) => x.url.endsWith("/api/evaluate")).length;
@@ -72,7 +76,7 @@ describe("shell", () => {
     expect(screen.getByTestId("mode")).toHaveTextContent(/^Mock$/);
     expect(screen.getByTestId("mode")).toHaveTextContent(/^Mock$/);
     expect(TABS.map((t) => t.label)).toEqual(["Evaluate", "Policies", "Approvals", "Where it runs", "Fail closed", "Diagram", "Talk track"]);
-    const nav = within(screen.getByRole("navigation", { name: "Lab sections" }));
+    const nav = within(document.querySelector(".top-menu__row > .shell-bar__nav"));
     for (const t of TABS) expect(nav.getByRole("link", { name: t.label })).toBeInTheDocument();
     expect(nav.getByRole("link", { name: "Evaluate" })).toHaveAttribute("aria-current", "page");
     // Page order: the shell bar first (title, mode badge, section links, TopMenu), then main (the Real-or-mock modal sits outside it).
@@ -135,7 +139,7 @@ describe("shell", () => {
     await mount(); await live();
     expect(screen.getByTestId("mode")).toHaveTextContent(/^Live$/);
     await tab("Policies"); expect((await screen.findByTestId("save-users", {}, T))).toBeEnabled();
-    await click("mode-select", "mock"); await waitFor(() => expect(screen.getByTestId("mode")).toHaveTextContent(/^Mock$/), T);
+    await click("mode-mock"); await waitFor(() => expect(screen.getByTestId("mode")).toHaveTextContent(/^Mock$/), T);
     await waitFor(() => expect(screen.getByTestId("save-users")).toBeDisabled(), T);
     expect(screen.getByTestId("edit-users")).toHaveAttribute("readonly");
   });
@@ -286,24 +290,36 @@ describe("Real-or-mock modal", () => {
   it("switching Mock to Live shows REAL once, and back to Mock does not show the dismissed MOCK again", async () => {
     await mount();
     fireEvent.click(await screen.findByTestId("mode-modal-ok"));
-    await click("mode-select", "real");
+    await click("mode-real");
     await waitFor(() => expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real"), T);
     fireEvent.click(screen.getByTestId("mode-modal-ok"));
     await screen.findByTestId("run-hold", {}, T);
-    await click("mode-select", "mock");
+    await click("mode-mock");
     await waitFor(() => expect(screen.getByTestId("mode")).toHaveTextContent(/^Mock$/), T);
     expect(screen.queryByTestId("mode-modal")).toBeNull();
     await settle();
   });
 });
 
+describe("stale answers", () => {});
+
 describe("stale answers", () => {
   it("an answer for a mode the visitor has already left is dropped", async () => {
     delay = (u) => (u.includes("mode=live") && u.includes("/api/state") ? 400 : 0);
-    await mount(); await click("mode-select", "real"); await click("mode-select", "mock");
+    await mount(); await click("mode-real"); await click("mode-mock");
     await waitFor(() => expect(screen.getByTestId("mode")).toHaveTextContent(/^Mock$/), T);
     await settle(); await new Promise((r) => setTimeout(r, 450));
     expect(screen.getByTestId("mode")).toHaveTextContent(/^Mock$/);
+    expect(screen.getAllByTestId(/^scenario-(?!say)/).length).toBe(6);
+  });
+  it("a completed Live-to-Mock switch reloads Mock, not the old mode", async () => {
+    await mount(); await live();
+    seen.length = 0;
+    await click("mode-mock");
+    await screen.findByTestId("scenario-four-layers", {}, T);
+    await settle();
+    expect(screen.getByTestId("mode")).toHaveTextContent(/^Mock$/);
+    expect(seen.filter((r) => r.url.includes("/api/state?") && r.url.includes("mode=live"))).toHaveLength(0);
     expect(screen.getAllByTestId(/^scenario-(?!say)/).length).toBe(6);
   });
 });
@@ -312,20 +328,20 @@ describe("rule 19: server-backed mode", () => {
   it("each switch POSTs /api/mode with exactly {source} and the page reloads its data", async () => {
     await mount();
     seen.length = 0;
-    await click("mode-select", "real");
+    await click("mode-real");
     await waitFor(() => expect(screen.getByTestId("mode")).toHaveTextContent(/^Live$/), T);
     expect(seen.some((r) => r.url.endsWith("/api/mode") && r.body === JSON.stringify({ source: "real" }))).toBe(true);
     expect(seen.some((r) => r.url.includes("/api/state?"))).toBe(true);
     expect(screen.getByTestId("mode")).toHaveTextContent(/^Live$/);
     seen.length = 0;
-    await click("mode-select", "mock");
+    await click("mode-mock");
     await waitFor(() => expect(screen.getByTestId("mode")).toHaveTextContent(/^Mock$/), T);
     expect(seen.some((r) => r.url.endsWith("/api/mode") && r.body === JSON.stringify({ source: "mock" }))).toBe(true);
     expect(screen.getByTestId("mode")).toHaveTextContent(/^Mock$/);
   });
   it("the mode the server holds survives a reload, and a bad body is refused 400", async () => {
     await mount();
-    await click("mode-select", "real");
+    await click("mode-real");
     await waitFor(() => expect(screen.getByTestId("mode")).toHaveTextContent(/^Live$/), T);
     cleanup(); render(<App />);
     await waitFor(() => expect(screen.getByTestId("mode")).toHaveTextContent(/^Live$/), T);
@@ -498,7 +514,7 @@ describe("Real: the Privilege gateway card and What Privilege did", () => {
       expect(checks()).toBe(1);
       expect(hopCalls(gw)).toBe(calls);
       expect(document.body.textContent).not.toContain(KEY);
-      await click("mode-select", "mock");
+      await click("mode-mock");
       await waitFor(() => expect(screen.queryByTestId("gateway-hop")).toBeNull(), T);
     } finally {
       globalThis.fetch = patched;
@@ -555,9 +571,9 @@ describe("Run observability (rule 27)", () => {
     expect(asked().length).toBe(before);
     expect(before).toBe(1); // the Mock record asked for on page load; none in Real
     // choosing Real again (a stray change event) starts no new check, so it must not leave the panel waiting for one
-    await pick("mode-select", "real"); await settle();
+    await chooseMode("real"); await settle();
     expect(screen.getByText(/did not complete, so there is no run to show/)).toHaveAttribute("role", "alert"); expect(screen.queryByTestId("ro-loading")).toBeNull();
-    await pick("mode-select", "mock");
+    await chooseMode("mock");
     await waitFor(() => expect(screen.getByTestId("mode")).toHaveTextContent(/^Mock$/), T);
     await waitFor(() => expect(screen.getByTestId("ro-table")).toBeInTheDocument(), T);
     await settle(); // no request of this test is still in flight when the next one resets the counter
@@ -602,7 +618,7 @@ describe("Run observability (rule 27)", () => {
       await settle();
       expect(screen.getByTestId("ro-table")).toBeInTheDocument(); expect(asked().at(-1)).toBe(second);
       // back to Mock: a Mock record, then Real again starts its own check
-      await pick("mode-select", "mock");
+      await chooseMode("mock");
       await waitFor(() => expect(screen.getByTestId("mode")).toHaveTextContent(/^Mock$/), T);
       await waitFor(() => expect(screen.getByTestId("ro-basis")).toHaveTextContent(/Simulated/), T);
       await live();

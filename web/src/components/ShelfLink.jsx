@@ -14,7 +14,7 @@ import React from "react";
  *         for apps whose tests assert their standard headers on every request the page makes).
  *   className (optional) extra classes; the base class "shelf-link" is styled by the shared stylesheet
  */
-export default function ShelfLink({ url, traceparent, headers, className = "" }) {
+export function useShelfUrl({ url, traceparent, headers } = {}) {
   const [href, setHref] = React.useState(url ?? null);
   React.useEffect(() => {
     if (url) { setHref(url); return undefined; }
@@ -26,6 +26,11 @@ export default function ShelfLink({ url, traceparent, headers, className = "" })
       .catch(() => { /* stay hidden: no shelf, no button */ });
     return () => { alive = false; };
   }, [url]);
+  return href;
+}
+
+export default function ShelfLink({ url, traceparent, headers, className = "" }) {
+  const href = useShelfUrl({ url, traceparent, headers });
   if (!href) return null;
   return (
     <a

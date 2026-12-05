@@ -34,7 +34,7 @@ beforeEach(async () => {
   await realFetch(`${base}/api/mode`, { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ source: "mock" }) });
 });
 const T = { timeout: 20000 };
-const tab = (name) => userEvent.click(within(screen.getByRole("navigation", { name: "Lab sections" })).getByRole("link", { name }));
+const tab = (name) => userEvent.click(within(document.querySelector(".top-menu__row > .shell-bar__nav")).getByRole("link", { name }));
 const asJson = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 const lab = { last: null, state: { counts: { approvals: 0 } }, reload: async () => {} };
 
@@ -50,7 +50,7 @@ describe("the Slack channel in the app", () => {
 
   it("Real with the stub: a held call appears as a Slack message; a stranger's click is refused in words; a mapped approver's click decides it and the retry proceeds", async () => {
     render(<App />); await screen.findByTestId("scenario-four-layers", {}, T);
-    await userEvent.selectOptions(screen.getByTestId("mode-select"), "real");
+    await userEvent.click(screen.getByTestId("mode-real"));
     await waitFor(() => expect(screen.getByTestId("mode")).toHaveTextContent(/^Live$/));
     await screen.findByTestId("run-hold", {}, T);
     await userEvent.click(screen.getByTestId("run-hold"));
