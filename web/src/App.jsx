@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import TopMenu, { applyFontSize } from "./top-menu/TopMenu";
-import ShelfLink from "./components/ShelfLink";
+import ShelfLink, { useShelfUrl } from "./components/ShelfLink";
 import VerifyMark from "./components/VerifyMark";
 import EvaluateTab from "./components/EvaluateTab";
 import PoliciesTab from "./components/PoliciesTab";
@@ -102,10 +102,26 @@ export default function App() {
     const r = await postJson("/api/mode", { source: m === "live" ? "real" : "mock" });
     if (!r.ok) { setModeError(r.body?.detail || r.body?.error || `HTTP ${r.status}`); return; }
     if (m === "live" && mode !== "live") setCheck({ phase: "checking" }); // entering Real mounts the gateway card, which runs a new check
+    // The mode change re-runs useLab's loader. Reloading through the old closure here can put the old mode's state back on the page.
     setModeState(r.body?.mode || m); setKnown(true);
-    await lab.reload();
   };
   const select = (id) => { setTab(id); try { window.history.replaceState(null, "", `#${id}`); } catch { /* ignore */ } };
+  const shelfUrl = useShelfUrl();
+  const closeMenuOnTab = (e) => {
+    if (!e.target.closest(".sheet .shell-bar__nav a")) return;
+    const button = e.currentTarget.querySelector('[data-testid="menu-button"][aria-expanded="true"]');
+    button?.click();
+    button?.focus();
+  };
+  const sectionLinks = (className, verification = false) => (
+    <nav className={className} aria-label="Lab sections" data-verification={verification ? "inline" : undefined} tabIndex={verification ? 0 : undefined}>
+      {TABS.map((t) => (
+        <a key={t.id} href={`#${t.id}`} aria-current={tab === t.id ? "page" : undefined}
+          onClick={(e) => { e.preventDefault(); select(t.id); }}>{t.label}</a>
+      ))}
+      {verification && <span className="shell-verification hide-sm" title="Open the lab's verification record"><VerifyMark id="ai-policies-lab" /></span>}
+    </nav>
+  );
 
   useEffect(() => {
     const on = (e) => {
@@ -131,19 +147,13 @@ export default function App() {
   const props = { story, mode, vertical, lab };
   return (
     <div className={`app${presenter ? " app--presenter" : ""}`}>
-      <header className="shell-bar">
+      <header className="shell-bar" onClick={closeMenuOnTab}>
         <span className="shell-brand">
           <span className="shell-logo" aria-hidden="true">AIP</span>
           <h1>AI Policies LAB</h1>
-          <span className={`shell-badge${mode === "live" ? " shell-badge--real" : ""}`} data-testid="mode"
+          <span className={`mode-chip${mode === "live" ? " mode-chip--real" : ""}`} data-mode={mode === "live" ? "real" : "mock"} data-testid="mode"
             title={mode === "live" ? "Live: the local engine, loopback" : mode === "mock" ? "Mock: tables" : undefined}>{mode === "live" ? "Live" : mode === "mock" ? "Mock" : "..."}</span>
         </span>
-        <nav className="shell-nav" aria-label="Lab sections">
-          {TABS.map((t) => (
-            <a key={t.id} href={`#${t.id}`} aria-current={tab === t.id ? "page" : undefined}
-              onClick={(e) => { e.preventDefault(); select(t.id); }}>{t.label}</a>
-          ))}
-        </nav>
         <TopMenu
           mode={{ value: mode === "live" ? "real" : "mock", onChange: (v) => setMode(v === "real" ? "live" : "mock"), realAvailable: true }}
           vertical={{ value: vertical, onChange: setVertical, options: story ? story.verticals : ["airlines"] }}
@@ -151,11 +161,11 @@ export default function App() {
           fontSize={{ value: fontStep, onChange: setFontStep }}
           present={{ active: presenter, onToggle: () => setPresenter((v) => !v) }}
           talkTrack={{ active: tab === "talk", onToggle: () => select("talk") }}
+          shelfUrl={shelfUrl || undefined}
           help={{ onClick: () => setHelpOpen(true), title: "What this lab is, and what is simulated" }}
           onReset={reset}
         >
-          <ShelfLink />
-          <VerifyMark id="ai-policies-lab" />
+          {sectionLinks("shell-bar__nav sheet__nav", true)}
         </TopMenu>
       </header>
       <main className="page">
