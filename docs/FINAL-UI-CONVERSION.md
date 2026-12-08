@@ -40,6 +40,10 @@ The frozen pre-wave-5 baseline treats these as advisory. Raw declarations are re
 - **P3:** `privilege-check.css.sha256` was stale although its CSS matched the snapshot. Regenerated the lab-side single-file pin using `shasum -a 256 privilege-check.css` in `web/src/privilege-check/`, and added `scripts/privilege-check-pin.test.mjs` checking the exact pin format, current bytes and known snapshot hash. It failed on the stale pin before regeneration and passed afterward. No CSS or JSX changed, so no new browser pass was required.
 - **P2 ruling:** the canonical fleet-wide italic is disclosed above, not a publication blocker; the app-owned rendered normalization is retained. No checker, snapshot or vendored CSS was changed.
 
+## Consumer-agent follow-up: 2026-12-07
+
+The later consumer-agent change re-vendored the Agent kit's required A0 `standalone-ui.css` from shared commit `ae73ef08d29cbde1f56775b1f12ce3ff744e7f57`, adding the kit's spacing/radius tokens. CI initially retained the conversion's `da1b968c` immutable URL, so PR #55's test job correctly reported snapshot drift while the vendored sheet's own pin passed. CI now compares against the exact A0 commit; a repository contract test ties that URL to the vendored kit's documented requirement. This follow-up does not change the original conversion snapshot or its historical results above.
+
 ## Parked
 
 - Shared rule-31 chat waits for a newer owner-approved canonical snapshot containing the complete shared chat-agent contract. No SDK, new dependency or lab-local replacement was added.

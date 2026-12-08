@@ -29,8 +29,8 @@ jobs:
           node-version: 26
       - run: npm ci
       - run: npm test
-      # The vendored shared stylesheet must match the hash pinned when it was last re-vendored.
-      - run: STANDALONE_UI_CANONICAL_URL=https://raw.githubusercontent.com/curtismu7/AI-DEMO-Standalone/da1b968c1eb3b4824cc2a685fb261a6a5669a052/shared/standalone-ui.css bash scripts/check-ui-standard.sh
+      # The Agent kit's A0 sheet supplies its spacing/radius tokens. Keep this immutable URL synchronized with every sheet re-vendor.
+      - run: STANDALONE_UI_CANONICAL_URL=https://raw.githubusercontent.com/curtismu7/AI-DEMO-Standalone/ae73ef08d29cbde1f56775b1f12ce3ff744e7f57/shared/standalone-ui.css bash scripts/check-ui-standard.sh
 
   doctor:
     runs-on: ubuntu-latest

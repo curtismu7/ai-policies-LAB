@@ -64,6 +64,13 @@ test('the CI workflow is GitHub-hosted, Node 26 only, and carries the forbidden-
   assert.match(ci, /PORT=7509 npm run doctor/);
 });
 
+test('CI checks standalone-ui.css against the immutable snapshot required by the vendored Agent kit', () => {
+  const snapshot = 'ae73ef08d29cbde1f56775b1f12ce3ff744e7f57';
+  assert.ok(read('web/src/agent-run/README.md').includes('Since kit round 6 A0 (2026-12-07)'), 'the kit records its A0 stylesheet requirement');
+  assert.ok(read('web/src/agent-run/README.md').includes('--s-0h') && read('web/src/agent-run/README.md').includes('--r-smd'), 'the kit names the tokens that snapshot added');
+  assert.match(read('.github/workflows/ci.yml'), new RegExp(`AI-DEMO-Standalone/${snapshot}/shared/standalone-ui\\.css`), 'CI compares the exact immutable kit-compatible sheet');
+});
+
 test('package.json requires Node 26 and the Dockerfile uses a Node 26 base', () => {
   assert.equal(JSON.parse(read('package.json')).engines.node, '>=26');
   assert.ok((read('Dockerfile').match(/^FROM node:26-alpine/gm) || []).length === 2);
