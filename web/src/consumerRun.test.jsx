@@ -66,7 +66,7 @@ beforeEach(async () => {
 describe("the lab's consumer agent and evidence", () => {
   it("loads every stylesheet the vendored Agent, Story and Evidence kits require", () => {
     const entry = readFileSync(`${process.cwd()}/src/main.jsx`, "utf8");
-    for (const sheet of ["agent-run/agent-run.css", "story/story.css", "evidence/evidence.css"]) {
+    for (const sheet of ["agent-run/agent-run.css", "story/story.css", "evidence/evidence.css", "recordings/recording-badge.css"]) {
       expect(entry).toContain(`import "./${sheet}";`);
     }
     // This pins the lab-owned adoption entry, rather than a vendored kit byte.
@@ -85,6 +85,8 @@ describe("the lab's consumer agent and evidence", () => {
     const evidence = await screen.findByTestId("evidence-column", {}, T);
     expect(within(evidence).getByTestId("verdict-banner")).toHaveTextContent("ALLOWED");
     expect(screen.queryByTestId("gateway-hop")).toBeNull();
+    expect(screen.queryByTestId("save-recording")).toBeNull();
+    expect(screen.queryByTestId("recording-badge")).toBeNull();
     for (const name of ["Sequence", "Movie reel", "Topology", "Tokens", "Flow"]) expect(within(evidence).getByRole("button", { name, exact: true })).toBeInTheDocument();
     expect(within(evidence).queryByTestId("run-record")).toBeNull();
     await within(evidence).findByTestId("row-11", {}, T);
@@ -99,6 +101,61 @@ describe("the lab's consumer agent and evidence", () => {
     fireEvent.click(screen.getByTestId("extra-view-switch"));
     expect(screen.getByTestId("turn-answer-text")).toHaveTextContent(/simulated engine allowed/);
     expect(runs()).toHaveLength(1);
+  });
+
+  it("records a synthetic Live run only from details, as a scrubbed download, then forgets it on Start over", async () => {
+    await mount();
+    fireEvent.click(screen.getByTestId("mode-real"));
+    await waitFor(() => expect(screen.getByTestId("mode-real")).toHaveAttribute("aria-pressed", "true"), T);
+    await run("allowed");
+    expect(screen.queryByTestId("save-recording")).toBeNull();
+    fireEvent.click(screen.getByTestId("extra-view-switch"));
+    const evidence = await screen.findByTestId("evidence-column", {}, T);
+    const button = await within(evidence).findByTestId("save-recording", {}, T);
+    await within(evidence).findByTestId("row-11", {}, T);
+    expect(screen.queryByTestId("recording-badge")).toBeNull(); // this is synthetic Live evidence, not a committed recording
+    if (within(evidence).queryByTestId("skip-reveal")) fireEvent.click(within(evidence).getByTestId("skip-reveal"));
+    await waitFor(() => expect(button).not.toHaveAttribute("aria-disabled"), T);
+    await act(async () => { fireEvent.click(button); });
+    await waitFor(() => expect(requests.filter((r) => pathname(r) === "/api/recordings/capture")).toHaveLength(1), T);
+    const response = await nativeFetch(`${base}/api/recordings/capture`, { method: "POST", headers: { "content-type": "application/json", origin: base, "x-workspace": currentWorkspace }, body: JSON.stringify({ useCase: "consumer-allowed" }) });
+    expect(response.status).toBe(200);
+    const recorded = await response.json();
+    expect(recorded).toMatchObject({ format: "recording/1", useCase: "consumer-allowed", params: { vertical: "airlines" }, outcome: "PERMIT" });
+    expect(recorded.hops.every((h) => h.source !== "recorded")).toBe(true); // this is a proposed capture, not a replayed file
+    const requestsBefore = runs().length;
+    fireEvent.click(screen.getByTestId("start-over"));
+    await waitFor(() => expect(screen.getByTestId("evidence-starter")).toBeInTheDocument(), T);
+    expect(screen.getByText("nothing run yet")).toBeInTheDocument();
+    expect(runs()).toHaveLength(requestsBefore);
+    expect(screen.getByTestId("save-recording")).toHaveAttribute("aria-disabled", "true");
+    await waitFor(() => expect(requests.filter((r) => pathname(r) === "/api/recordings/clear")).toHaveLength(1), T);
+    expect((await nativeFetch(`${base}/api/recordings/capture`, { method: "POST", headers: { "content-type": "application/json", origin: base, "x-workspace": currentWorkspace }, body: JSON.stringify({ useCase: "consumer-allowed" }) })).status).toBe(404);
+  });
+
+  it("runs a synthetic Live held request without approving or replaying it", async () => {
+    await mount();
+    fireEvent.click(screen.getByTestId("mode-real"));
+    await waitFor(() => expect(screen.getByTestId("mode-real")).toHaveAttribute("aria-pressed", "true"), T);
+    await run("hold");
+    expect(screen.getByTestId("beat")).toHaveTextContent(/apr-/);
+    expect(requests.filter((r) => pathname(r).endsWith("/decision"))).toHaveLength(0);
+    expect(runs()).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("extra-view-switch"));
+    expect(await screen.findByTestId("evidence-column", {}, T)).toBeInTheDocument();
+    expect(await screen.findByTestId("save-recording", {}, T)).toBeInTheDocument();
+  });
+
+  it("shows a committed-record label only in details, including the selected step", async () => {
+    // Keep a fixture outside recordings/: no actual recording is committed by this lab integration.
+    const hop = { n: 1, kind: "api-call", at: Date.now(), source: "recorded", recordedAt: "2026-12-07" };
+    const { default: Recording } = await import("./consumerRecording");
+    const { default: EvidenceColumn } = await import("./agent-run/EvidenceColumn");
+    const { Json } = await import("./components/JsonPane");
+    render(<Recording evidence={<EvidenceColumn hops={[hop]} shown={[hop]} selected={1} onSelect={() => {}} onCloseDetail={() => {}} started decision={{ outcome: "PERMIT", text: "allowed" }} runKey={1} working={false} JsonView={Json} starterCast={["browser", "agent", "authorize", "hitl"]} />} hops={[hop]} selected={1} runKey={1} real={false} caseId="allowed" started complete />);
+    expect(screen.getAllByTestId("recording-badge")).toHaveLength(2);
+    expect(screen.getByTestId("step-recording-proof")).toBeInTheDocument();
+    expect(screen.queryByTestId("save-recording")).toBeNull();
   });
 
   it("renders an actual hold as terminal, opens Approvals and never retries or evaluates it automatically", async () => {
@@ -141,6 +198,18 @@ describe("the lab's consumer agent and evidence", () => {
     expect(within(evidence).getByTestId("evidence-call")).toHaveTextContent("POST /api/consumer/run");
     expect(within(evidence).getByTestId("evidence-call")).toHaveTextContent("403");
     expect(evidence.textContent).not.toMatch(/Identity provider issued|Slack posted|Privilege gateway observed/);
+  });
+
+  it("Start over returns to Demo and never replays the cleared Story conversation", async () => {
+    await mount();
+    await run("allowed");
+    fireEvent.click(screen.getByTestId("story-toggle-story"));
+    await screen.findByTestId("story-bar", {}, T);
+    fireEvent.click(await screen.findByTestId("start-over", {}, T));
+    await waitFor(() => expect(screen.queryByTestId("story-bar")).toBeNull(), T);
+    expect(screen.getByTestId("story-toggle-demo")).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(screen.queryByTestId("turn-answer-text")).toBeNull(), T);
+    expect(runs()).toHaveLength(1);
   });
 
   it("lets Mock Story continue after presenting a recorded hold, without approving or retrying it", async () => {

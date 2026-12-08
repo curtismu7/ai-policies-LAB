@@ -200,6 +200,7 @@ export default function App() {
           )}
         </ConsumerRun>
       )}
+      {mode === "mock" ? <RecordingStatus recording={recording} /> : null}
       <ModeModal mode={!known || !mode ? null : mode === "live" ? "real" : "mock"} lines={MODE_LINES} storageKey="aip-mode" />
     </div>
   );

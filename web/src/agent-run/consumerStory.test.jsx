@@ -16,8 +16,9 @@ const HOPS = [
 ];
 const agent = { name: "PingAir assistant", initials: "PA" };
 
-function StoryLab({ onRun, story = true, storyMode = "mock" }) {
+function StoryLab({ onRun, story = true, storyMode = "mock", noStartOver = false, onStartOver, fallbackStory = null }) {
   const [turns, setTurns] = useState([]);
+  const clear = onStartOver || (() => setTurns([]));
   const [busy, setBusy] = useState(false);
   const [hops, setHops] = useState([]);
   const ask = (text) => {
@@ -28,8 +29,8 @@ function StoryLab({ onRun, story = true, storyMode = "mock" }) {
   const evidence = <aside data-testid="evidence">{hops.map((h) => <button type="button" key={h.n} data-hop-index={h.n}>{h.title}</button>)}</aside>;
   return (
     <ConsumerViews labId={LAB} site={site} user="alex" prompts={prompts} busy={busy} onAsk={ask} agent={agentEl}
-      shellBar={{ brand: { mark: "PA", name: "PingAir" }, theme: { value: "light", onChange() {} }, mode: { value: "mock", onChange() {} } }}
-      layoutProps={{ labId: LAB, onStartOver: () => setTurns([]), evidence }}
+      shellBar={{ brand: { mark: "PA", name: "PingAir" }, theme: { value: "light", onChange() {} }, mode: { value: "mock", onChange() {} }, demoStory: fallbackStory }}
+      layoutProps={noStartOver ? { labId: LAB, evidence } : { labId: LAB, onStartOver: clear, evidence }}
       details={(slot) => <main data-testid="details-page"><h1>Details</h1>{slot}</main>}
       story={story ? { runHops: () => hops, held: false, answerHold: () => {}, mode: storyMode, modeKnown: true, overrides: null } : null} />
   );
@@ -89,6 +90,46 @@ test("Story from T2: consumer view first, details for the hops, back on the site
   expect(screen.getByTestId("site")).toBeInTheDocument();
   expect(screen.getByTestId("story-toggle-demo")).toHaveAttribute("aria-pressed", "true");
   expect(run).toHaveBeenCalledTimes(1);
+});
+
+test("Start over ends a running Story, delegates the clear, and does not replay its conversation", async () => {
+  const run = vi.fn();
+  const cleared = vi.fn();
+  render(<StoryLab onRun={run} onStartOver={(options) => { cleared(options); }} />);
+  await act(async () => { fireEvent.change(screen.getByTestId("composer-input"), { target: { value: prompts[0].text } }); });
+  await act(async () => { fireEvent.click(screen.getByTestId("composer-send")); });
+  await screen.findByTestId("turn-answer-text");
+  await act(async () => { fireEvent.click(screen.getByTestId("story-toggle-story")); });
+  await waitFor(() => expect(key()).toBe("simulated"));
+  await act(async () => { fireEvent.click(screen.getByTestId("start-over")); });
+  await waitFor(() => expect(screen.queryByTestId("story-bar")).toBeNull());
+  expect(screen.getByTestId("story-toggle-demo")).toHaveAttribute("aria-pressed", "true");
+  expect(cleared).toHaveBeenCalledWith({ generation: 1, story: true });
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
+test("Start over also exits the shellBar.demoStory fallback the lab rendered", async () => {
+  const chosen = [];
+  render(<StoryLab onRun={() => {}} story={false} fallbackStory={{ value: "story", onChange: (value) => {
+    chosen.push(value);
+    window.dispatchEvent(new CustomEvent("story:view", { detail: { on: value === "story" } }));
+  } }} />);
+  await act(async () => { fireEvent.change(screen.getByTestId("composer-input"), { target: { value: prompts[0].text } }); });
+  await act(async () => { fireEvent.click(screen.getByTestId("composer-send")); });
+  await screen.findByTestId("turn-answer-text");
+  expect(screen.getByTestId("story-toggle-story")).toHaveAttribute("aria-pressed", "true");
+  await act(async () => { window.dispatchEvent(new CustomEvent("story:view", { detail: { on: true } })); });
+  await act(async () => { fireEvent.click(screen.getByTestId("start-over")); });
+  await waitFor(() => expect(screen.queryByTestId("turn-answer-text")).toBeNull());
+  expect(chosen).toEqual(["demo"]);
+});
+
+test("no Story control and no lab clear callback keeps Start over disabled", async () => {
+  render(<StoryLab onRun={() => {}} noStartOver story={false} />);
+  await act(async () => { fireEvent.change(screen.getByTestId("composer-input"), { target: { value: prompts[0].text } }); });
+  await act(async () => { fireEvent.click(screen.getByTestId("composer-send")); });
+  await screen.findByTestId("turn-answer-text");
+  expect(screen.getByTestId("start-over")).toHaveAttribute("aria-disabled", "true");
 });
 
 test("a corner panel the visitor closed is opened again for the question, nothing is sent", async () => {

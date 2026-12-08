@@ -29,6 +29,12 @@ jobs:
           node-version: 26
       - run: npm ci
       - run: npm test
+      - name: Recordings and Mock text scan
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/curtismu7/AI-DEMO-Standalone/dea51c514c62907a44f7f7a389212400e0f77ca6/shared/recordings/check-recordings.mjs -o "$RUNNER_TEMP/check-recordings.mjs"
+          curl -fsSL https://raw.githubusercontent.com/curtismu7/AI-DEMO-Standalone/dea51c514c62907a44f7f7a389212400e0f77ca6/shared/recordings/check-mock-text.mjs -o "$RUNNER_TEMP/check-mock-text.mjs"
+          node "$RUNNER_TEMP/check-recordings.mjs" recordings
+          node "$RUNNER_TEMP/check-mock-text.mjs" .
       # The Agent kit's A0 sheet supplies its spacing/radius tokens. Keep this immutable URL synchronized with every sheet re-vendor.
       - run: STANDALONE_UI_CANONICAL_URL=https://raw.githubusercontent.com/curtismu7/AI-DEMO-Standalone/ae73ef08d29cbde1f56775b1f12ce3ff744e7f57/shared/standalone-ui.css bash scripts/check-ui-standard.sh
 

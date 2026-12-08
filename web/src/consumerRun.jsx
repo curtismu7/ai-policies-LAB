@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AgentColumn from "./agent-run/AgentColumn.jsx";
 import EvidenceColumn from "./agent-run/EvidenceColumn.jsx";
+import ConsumerRecording from "./consumerRecording.jsx";
 import useRevealedHops from "./agent-run/useRevealedHops.js";
 import useChatResume from "./agent-run/useChatResume.js";
 import Beat from "./agent-run/Beat.jsx";
@@ -39,7 +40,15 @@ export default function ConsumerRun({ story, mode, modeKnown, liveState, onNavig
     return { ...base, ...p, text: p.prompt || base?.text, outcome: base?.id === "allowed" ? "allowed" : base?.id === "hold" ? "held" : "refused" };
   }) || PROMPTS.map((p) => ({ ...p, outcome: p.id === "allowed" ? "allowed" : p.id === "hold" ? "held" : "refused" }));
 
+  const clearingCapture = useRef(null);
   const clear = useCallback((options = {}) => {
+    // Clear only the displayed run. The server rejects a stale generation after a newer named request,
+    // so this fire-and-forget request can never erase a new conversation's raw capture.
+    const captureGeneration = runRef.current.body?.captureGeneration;
+    if (captureGeneration && (!clearingCapture.current || clearingCapture.current !== captureGeneration)) {
+      clearingCapture.current = captureGeneration;
+      postJson("/api/recordings/clear", { generation: captureGeneration }).catch(() => {}).then(() => { clearingCapture.current = null; });
+    }
     generation.current += 1;
     setTurns([]); setSelected(null); setMockStoryHoldShown(false); setError("");
     setRun({ ...EMPTY, key: options.generation || runRef.current.key + 1 });
@@ -141,12 +150,14 @@ export default function ConsumerRun({ story, mode, modeKnown, liveState, onNavig
       <p className="muted">After the named approver decides, use “Offer this reference on the Evaluate tab” and run it explicitly. The consumer never retries or consumes the approval automatically.</p>
     </Beat> : null}
     onStartOver={clear} />;
-  const evidence = <EvidenceColumn hops={run.hops} shown={live.shown} selected={selected} onSelect={setSelected} onCloseDetail={() => setSelected(null)}
+  const evidenceColumn = <EvidenceColumn hops={run.hops} shown={live.shown} selected={selected} onSelect={setSelected} onCloseDetail={() => setSelected(null)}
     decision={decision} started={Boolean(run.body)} runKey={run.key} working={working || live.playing} JsonView={Json} onReplay={live.replay}
     onSkip={live.playing ? live.skip : undefined} saveTurns={turns.filter((t) => t.ucId === run.body?.caseId).slice(-1)}
     starterCast={["browser", "agent", "authorize", "hitl"]} holds="terminal" real={mode === "live"}
     lead={<><p className="ev-muted">Actual local evaluation stages from this exact result. No token is returned, and no identity-provider, Slack, gateway or observability event is inferred.</p>{error && <p role="alert">{error}</p>}</>}
     hint="Choose a recorded stage to see what the local engine returned. Tokens honestly reports when this run included none." />;
+  const evidence = <ConsumerRecording evidence={evidenceColumn} hops={run.hops} selected={selected} runKey={run.key} real={mode === "live"}
+    caseId={run.body?.caseId} started={Boolean(run.body)} complete={Boolean(run.body) && !working && !live.playing && live.shown.length >= run.hops.length} />;
   const layoutProps = { labId: LAB_ID, onStartOver: clear, denyHeld, heldAt: "the lab's Approvals tab", evidence };
   // Mock Story acknowledges that this recorded hold was presented. The hold remains visible
   // evidence, no decision is written, and its explicit Evaluate-retry rule stays intact.

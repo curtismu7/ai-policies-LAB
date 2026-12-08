@@ -110,6 +110,15 @@ export default function ConsumerViews({ labId, site = {}, user, prompts = [], bu
   const auto = useAutoStory({ labId, site, prompts, enabled: !!story, overrides: story?.overrides,
     api: { view, setView: go, sendPrompt: ask, answerHold: story?.answerHold, runHops: story?.runHops, busy, held: story?.held, mode: story?.mode, modeKnown: story?.modeKnown, open: () => setOpen(true) } });
 
+  const labStartOver = layoutProps.onStartOver;
+  const autoChoose = auto.demoStory?.onChange;
+  const fallbackChoose = shellBar.demoStory?.onChange;
+  // Story belongs to ConsumerViews; the lab clears its run. End the walk before clearing the answer its host is reading.
+  // Auto Story owns the control when present; the shared shell may still carry an ordinary lab-controlled Story.
+  const onStartOver = useCallback((options) => {
+    if (options.story) (autoChoose || fallbackChoose)?.("demo");
+    labStartOver(options);
+  }, [autoChoose, fallbackChoose, labStartOver]);
   let page;
   if (view === "site") {
     page = (
@@ -133,7 +142,7 @@ export default function ConsumerViews({ labId, site = {}, user, prompts = [], bu
       <SlotAttach.Provider value={put}>
       <ShellBar {...shellBar} nav={nav} extra={extra} demoStory={story ? auto.demoStory : shellBar.demoStory} />
       <div className="ca-view" data-ca-view={view} key={view} ref={root}>{page}</div>
-      {host && createPortal(<AgentRunLayout {...layoutProps} labId={layoutProps.labId ?? labId} agent={agent} evidence={evidence} />, host)}
+      {host && createPortal(<AgentRunLayout {...layoutProps} labId={layoutProps.labId ?? labId} onStartOver={typeof labStartOver === "function" ? onStartOver : labStartOver} agent={agent} evidence={evidence} />, host)}
       {overlays}
       {auto.bar}
       </SlotAttach.Provider>
