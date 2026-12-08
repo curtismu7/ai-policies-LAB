@@ -3,19 +3,20 @@ import { Background, BackgroundVariant, Controls, Handle, MarkerType, Position, 
 import "@xyflow/react/dist/style.css";
 import { useDiagramStepper, STEP_TIME_OPTIONS } from "../hooks/useDiagramStepper";
 import { REFIT_EVENT, useFitOnResize } from "../hooks/useFitOnResize";
+import { useMediaQuery } from "../agent-run/FlowControls";
 import { ClaimTag, SourceTag } from "./Bits";
 import { ArrowNoLabel, EdgeLabels, FitOpen, Passport, PassportActions } from "../diagram-kit/DiagramKit.jsx";
 import { boxPassport, sidePoint } from "../diagram-kit/diagramKit.js";
 import "../diagram-kit/diagram-kit.css";
 import Json from "./JsonPane.jsx";
 
-const FIT = { padding: 0.12 };
-const NARROW_FIT = { padding: 0.14, minZoom: 0.1 };
-// The view options for a width: the whole diagram in both cases (narrow allows a smaller zoom so every box fits).
+const FIT = { padding: 0.22 };
+const NARROW_FIT = { padding: 0.22, minZoom: 0.05 };
+// Fit the nodes with room for the longer arrow labels outside their bounds too (the documented three-width overlap check).
 export const fitOptions = (isNarrow) => (isNarrow ? NARROW_FIT : FIT);
 // At phone width the whole diagram is still fitted, so every box is on screen (an earlier version held the view at 0.8 on the first two boxes, and the first box
 // started off screen); the boxes are small there, the step panel above carries the words, and the canvas can be zoomed and panned.
-const narrow = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 600px)").matches;
+const NARROW_QUERY = "(max-width: 600px)";
 const HANDLES = [["t", Position.Top], ["b", Position.Bottom], ["l", Position.Left], ["r", Position.Right]];
 
 function Box({ data }) {
@@ -53,7 +54,7 @@ function sides(a, b) {
 
 function Canvas({ pattern, graph, positions, onMove, stepper, open, setOpen }) {
   const ref = useRef(null);
-  const isNarrow = narrow();
+  const isNarrow = useMediaQuery(NARROW_QUERY);
   const fit = useMemo(() => fitOptions(isNarrow), [isNarrow]);
   useFitOnResize(ref, fit);
   const active = stepper.step >= 0 ? pattern.steps[stepper.step] : null;
@@ -87,7 +88,7 @@ function Canvas({ pattern, graph, positions, onMove, stepper, open, setOpen }) {
   return (
     <div ref={ref} className="pat-canvas" data-testid="pattern-canvas">
       <PassportActions.Provider value={actions}>
-        <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView fitViewOptions={fit} nodesConnectable={false} minZoom={isNarrow ? 0.1 : 0.3}
+        <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView fitViewOptions={fit} nodesConnectable={false} minZoom={isNarrow ? fit.minZoom : 0.3}
           onNodeClick={(_, n) => setOpen((o) => (o === n.id ? null : n.id))} onPaneClick={() => setOpen(null)}
           onNodeDragStop={(_, n) => onMove(n.id, n.position)} onNodeDrag={(_, n) => onMove(n.id, n.position)} proOptions={{ hideAttribution: true }}>
           <Background variant={BackgroundVariant.Dots} gap={18} />

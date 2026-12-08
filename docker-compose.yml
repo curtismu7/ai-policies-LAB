@@ -2,6 +2,8 @@
 # The server binds 0.0.0.0 INSIDE the container (AIPLAB_BIND is the opt-in), but the port is published on loopback only.
 # Do not change the 127.0.0.1 below. HOST_PORT must stay in 7500-7549. AIP_LAB_MODE=live opens the page in Live mode
 # (still loopback, no outbound unless the optional Privilege gateway or Slack settings are set). Mock is the default.
+# Optional owner-run Real gateway check: add the overlay; it mounts the existing shared file read-only and never creates one.
+#   docker compose -f docker-compose.yml -f docker-compose.shared-env.yml up --build -d
 name: ai-policies-lab
 
 services:
@@ -14,6 +16,8 @@ services:
       PORT: "7500"
       AIPLAB_BIND: 0.0.0.0
       AIP_LAB_MODE: ${AIP_LAB_MODE:-mock}
+      # Empty means the normal optional-file path. The Real gateway overlay mounts the owner's file and sets its container path.
+      STANDALONE_ENV: ${STANDALONE_ENV:-}
       # The name the family lab-proxy (https://local.ping-devops.com:8443) sends in Host; loopback always works.
       LAB_ALLOWED_HOSTS: ${LAB_ALLOWED_HOSTS:-ai-policies-lab.local.ping-devops.com}
       # The optional Slack approval channel (docs/slack-setup.md): compose reads these four from this lab's own untracked `.env` beside this file. Empty = the in-process stub.

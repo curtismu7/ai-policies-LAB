@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { portProblem } from '../server/src/safety.js';
 
@@ -18,7 +21,16 @@ export function publishedPorts(text) {
   }
   return out;
 }
-const here = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const root = new URL('../', import.meta.url);
+const here = (p) => fs.readFileSync(new URL(p, root), 'utf8');
+const compose = (...args) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'aip-compose-empty-home-'));
+  // A real temporary home without any settings. Keep the installed Docker config so the Compose plugin remains available;
+  // this test invokes only `config` and never touches a container or settings file.
+  const dockerConfig = process.env.DOCKER_CONFIG || `${process.env.HOME}/.docker`;
+  try { return JSON.parse(execFileSync('docker', ['compose', ...args], { cwd: root, encoding: 'utf8', env: { HOME: home, DOCKER_CONFIG: dockerConfig, PATH: process.env.PATH }, stdio: ['ignore', 'pipe', 'pipe'] })); }
+  finally { fs.rmSync(home, { recursive: true, force: true }); }
+};
 
 test('docker-compose.yml publishes only on 127.0.0.1', () => {
   const ports = publishedPorts(here('docker-compose.yml'));
@@ -51,6 +63,22 @@ test('the container is locked down: read-only fs, no capabilities, no new privil
   assert.match(compose, /read_only: true/);
   assert.match(compose, /cap_drop: \[ALL\]/);
   assert.match(compose, /no-new-privileges:true/);
+});
+
+test('default Docker Mock needs no shared settings file', () => {
+  const overlay = here('docker-compose.shared-env.yml');
+  const base = compose('-f', 'docker-compose.yml', 'config', '--format', 'json');
+  const app = base.services['ai-policies-lab'];
+  assert.equal(app.environment.STANDALONE_ENV, '', 'the app uses its normal optional-file default');
+  assert.equal(app.volumes?.length || 0, 0, 'a fresh clone gets no bind requiring a missing owner file');
+  assert.match(overlay, /source:\s*\$\{STANDALONE_ENV:-\$\{HOME\}\/Development\/\.env\}/, 'STANDALONE_ENV overrides the host source');
+  assert.match(overlay, /target:\s*\/settings\/standalone\.env/);
+  assert.match(overlay, /read_only:\s*true/, 'the opt-in settings bind is read-only');
+  assert.match(overlay, /create_host_path:\s*false/, 'a missing settings file is never created as a host directory');
+  const gateway = compose('-f', 'docker-compose.yml', '-f', 'docker-compose.shared-env.yml', 'config', '--format', 'json').services['ai-policies-lab'];
+  assert.equal(gateway.environment.STANDALONE_ENV, '/settings/standalone.env');
+  assert.match(gateway.volumes[0].source, /^\/(?:[^/]+\/)*aip-compose-empty-home-[^/]+\/Development\/\.env$/, 'host interpolation happens before the container path is set');
+  assert.doesNotMatch(here('docker-compose.yml') + overlay, /APL_GW_(?:URL|APPS|KEY_)/, 'gateway keys are read from the file, not copied into container environment variables');
 });
 
 test('compose passes a usable SHELF_URL so the header Shelf button shows in Docker', () => {

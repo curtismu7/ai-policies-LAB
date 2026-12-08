@@ -3,70 +3,17 @@
 /* No side padding or width cap here: the body already has the 16px gutter, so the shell bar (-16px) runs edge to edge and .page centres the content. */
 .app { padding: 0 0 32px; }
 html { font-size: var(--fs, 16px); }
-/* Shell brand and nav compose with the canonical TopMenu tools and compact sheet. */
-.shell-bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 -16px; padding: 0.4rem 1rem;
-  background: var(--box-dark); color: var(--on-box); border-bottom: 3px solid transparent; border-image: var(--accent-gradient) 1; }
-.shell-bar :focus-visible { outline: 3px solid var(--on-box); outline-offset: 2px; }
-.shell-bar h1 { margin: 0; color: var(--on-box); font-size: var(--fs-lg); line-height: var(--lh-tight); }
-.shell-brand { display: inline-flex; flex: 0 1 auto; align-items: center; gap: var(--s-2); min-width: 0; font-weight: var(--w-bold); }
-.shell-logo { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 4px; border-radius: var(--r-sm); background: var(--accent); color: var(--on-accent); font-size: var(--fs-xs); }
-.mode-chip { font-size: var(--fs-xs); }
-.shell-bar .shell-right { flex: none; margin-left: auto; padding-left: 0; min-width: 0; }
-.shell-bar .top-menu > .top-menu__row { flex-wrap: nowrap; gap: 0.3rem; }
-.shell-bar .top-menu__row > .seg { flex: none; flex-wrap: nowrap; margin-block: 0; }
-.shell-bar .seg button { background: transparent; }
-.shell-bar .pop .seg button,
-.shell-bar .sheet .seg button { background: transparent; }
-.shell-bar .pop .seg button[aria-pressed="true"],
-.shell-bar .sheet .seg button[aria-pressed="true"] { background: var(--surface-2); }
-.shell-bar .tbtn.shell__menu { display: none; }
-.shell-bar .top-menu > .top-menu__row > .shell-bar__nav { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 0.2rem; min-width: 0; }
-.shell-bar .top-menu > .top-menu__row > .shell-bar__nav a { flex: none; }
-.shell-bar__nav { min-width: 0; gap: 0.25rem; }
-.shell-bar__nav a { padding: 0.4rem 0.5rem; border-radius: var(--r-sm); color: var(--on-box); text-decoration: none; font-size: var(--fs-sm); font-weight: var(--w-semi); white-space: nowrap; }
-.shell-bar__nav a[aria-current="page"] { background: var(--box-blue); color: var(--on-box); box-shadow: inset 0 -3px 0 var(--on-box-line); }
-.shell-verification { display: inline-flex; align-items: center; gap: 0.25rem; }
-.shell-bar .seg button[aria-pressed="true"] { background-color: var(--box-blue); border-color: var(--on-box-line); color: var(--on-box); box-shadow: inset 0 -3px 0 0 var(--on-box-line); }
-.shell-bar .seg button:disabled,
-.shell-bar .seg button[aria-disabled="true"] { background: transparent; border-color: var(--on-box-line); color: var(--on-box); opacity: 1; }
-.shell-bar .seg button[aria-pressed="true"][aria-disabled="true"] { background-color: var(--box-blue); }
-.shell-bar .sheet > .shell-bar__nav { row-gap: 0.35rem; }
-.shell-bar .sheet > .shell-bar__nav > a { color: var(--text); }
-.shell-bar .sheet > .shell-bar__nav > a[aria-current="page"] { background: var(--surface-2); }
-.shell-bar .sheet > .shell-bar__nav > .shell-verification { display: inline-flex; color: var(--text); padding: 0.5rem 0.65rem; }
+/* The shared ShellBar owns the header, including its compact sheet, palette and focus treatment.
+   Only the lab-owned verification badge on secondary pages is positioned here. */
+.lab-verification { display: flex; justify-content: flex-end; margin-top: 8px; }
 /* Rendered normalization for the frozen pre-wave-5 snapshot, never a canonical-byte edit.
    The vendored raw 12px, italic and 6px stripe declarations remain disclosed advisory drift. */
-.shell-bar ~ .page .ro *,
-.shell-bar ~ .page .obs > .ro-muted { font-size: max(1em, 0.8125rem); font-style: normal; }
-.shell-bar ~ .page .ro h2 { font-size: 1.375rem; }
-.shell-bar ~ .page .ro-lead { font-size: 1.125rem; }
-.shell-bar ~ .page .ro-lane,
-.shell-bar ~ .page .ro-row > td { border-left-width: 1px; }
-/* Seven full-length destinations need the compact tools before the canonical 1200px breakpoint. */
-@container shell (min-width: 600px) and (max-width: 1750px) {
-  .shell-bar .top-menu > .top-menu__row > .tbtn { min-width: 2.25rem; padding-inline: 0.5rem; }
-  .shell-bar .top-menu > .top-menu__row > .tbtn > .tbtn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-}
-@container shell (min-width: 600px) and (max-width: 1750px) {
-  /* Below the width that can hold seven links and every tool, links stay keyboard reachable. */
-  .shell-bar .top-menu > .top-menu__row > .shell-bar__nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
-}
-@container shell (min-width: 600px) and (max-width: 1279px) {
-  .shell-bar .top-menu > .top-menu__row > .shell-bar__nav { display: none; }
-  .shell-bar .top-menu .tbtn.shell__menu { display: inline-flex; }
-}
-@media (max-width: 900px) {
-  .shell-bar { gap: 0.4rem; padding: 0.5rem 1rem; }
-  .shell-bar .shell-brand { flex: 1 1 0; overflow: hidden; }
-  .shell-bar h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .shell-bar .top-menu > .top-menu__row { display: flex; gap: 0.35rem; }
-  .shell-bar .top-menu > .top-menu__row > .shell-bar__nav,
-  .shell-bar .top-menu > .top-menu__row > .hide-sm { display: none; }
-  .shell-bar .top-menu > .top-menu__row > .top-menu__ctl.hide-sm { display: inline-flex; }
-  .shell-bar .tbtn.shell__menu { display: inline-flex; }
-  .shell-bar .sheet > .shell-bar__nav.sheet__nav { display: grid; width: 100%; }
-  .shell-bar .sheet .sheet__tools .tbtn { height: auto; min-height: 44px; }
-}
+.app > .page .ro *,
+.app > .page .obs > .ro-muted { font-size: max(1em, 0.8125rem); font-style: normal; }
+.app > .page .ro h2 { font-size: 1.375rem; }
+.app > .page .ro-lead { font-size: 1.125rem; }
+.app > .page .ro-lane,
+.app > .page .ro-row > td { border-left-width: 1px; }
 /* Page frame (section 3): one centred 1100px column. */
 .page { max-width: 1600px; margin: 0 auto; padding: 4px 24px 32px; }
 .page-intro { margin: 12px 0 0; max-width: 78ch; color: var(--text-body); font-size: 14px; line-height: 1.5; }
@@ -230,5 +177,5 @@ code { overflow-wrap: anywhere; }
 
 /* Pre-wave-5 rendered normalization; the raw declarations above stay visible as T5/S1 advisory drift. */
 .chip, .step-num, .tag, .check__word, .check__code, .check__more,
-.shell-bar .verify__badge, .shell-bar .verify__note, .shell-bar .verify__local { font-size: 0.8125rem; }
+.lab-verification .verify__badge, .lab-verification .verify__note, .lab-verification .verify__local { font-size: 0.8125rem; }
 .tbl td[data-state] { border-left-width: 1px; }

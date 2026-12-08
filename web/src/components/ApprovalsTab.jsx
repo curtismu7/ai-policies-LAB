@@ -23,6 +23,7 @@ export default function ApprovalsTab({ story, mode, vertical, lab, ev }) {
       <section className="panel">
         <h2 className="panel__title">Approvals <ClaimTag /></h2>
         <p className="muted">An approval is single-use and bound to the exact call, or to a fixed period; it names a number of approvers, roles and a minimum authentication strength. It is an input to the next evaluation, never a bypass. The lab has no sign-in: you choose who acts and the level they signed in with.</p>
+        {!live && <p className="muted">Mock shows the selected scenario’s recorded final state. An earlier consumer hold is read-only evidence: it is not reopened or changed by the scenario’s later approvals.</p>}
         <div className="filters">
           <label>Act as (the roster) <SourceTag source="invented" /><select value={actor} onChange={(e) => setActor(e.target.value)} data-testid="actor">{people.map((p) => <option key={p.id} value={p.id}>{p.id} ({p.roles.join(", ") || "no role"}, up to level {p.maxAuthLevel})</option>)}</select></label>
           <label>Signed in with (authentication level) <SourceTag source="invented" /><select value={level} onChange={(e) => setLevel(e.target.value)} data-testid="auth-level">{Object.entries(story.authLevels).map(([k, v]) => <option key={k} value={k}>{k}: {v}</option>)}</select></label>

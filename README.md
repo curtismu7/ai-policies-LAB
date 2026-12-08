@@ -4,6 +4,8 @@ A simulation of Ping's "AI Policies: Scope and HITL" release claims: four layere
 
 Tier: Demo
 Repo: https://github.com/curtismu7/ai-policies-LAB
+
+Third-party notice: `elkjs` 0.12.2 (`web/package.json`) supplies graph layout for the diagram. Its package declares `EPL-2.0 OR GPL-3.0-or-later`; the unmodified dependency and its [Eclipse Public License 2.0](docs/ELKJS-LICENSE.md) are included, and source is available from the [elkjs project](https://github.com/kieler/elkjs) and as `node_modules/elkjs` after `npm install`.
 Catalog: D109
 
 **Tier: Demo.** Source: the Ping ID4AI Workforce H2 2026 deck, slide 52 (with 35, 36 and 48), release 2026-11-02. **Every product claim is a Ping release claim, UNVERIFIED on our tenant.** Nothing here calls a real gateway, identity provider, chat tool, ticket system or tenant, and nothing leaves your machine.
@@ -70,6 +72,8 @@ npm start
 ```
 
 Open http://localhost:7500/. Or in one step: `./scripts/run.sh` (installs and builds if needed, runs the doctor, starts).
+
+Default Docker Mock mounts no settings file. For the optional Real gateway check, put `APL_GW_URL`, `APL_GW_APPS` and an `APL_GW_KEY_<NAME>` in the owner-managed shared settings file (`${HOME}/Development/.env`, or the host path in `STANDALONE_ENV`), then use the overlay: `docker compose -f docker-compose.yml -f docker-compose.shared-env.yml up --build -d`. It mounts that file read-only at `/settings/standalone.env` and sets the container's own `STANDALONE_ENV` there. Compose refuses a missing file; it never creates or writes one. Review the configuration before recreating a container, and do not restart the running demo just to develop against it. No gateway key is copied into the image or container environment.
 
 ## Settings file
 

@@ -7,10 +7,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "vitest run --passWithNoTests"
+    "test": "node --test src/story/*.test.mjs src/hop-detail/*.test.mjs && vitest run --passWithNoTests"
   },
   "dependencies": {
     "@xyflow/react": "^12.12.0",
+    "elkjs": "0.12.2",
+    "motion": "14.14.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
@@ -22,6 +24,7 @@
     "@vitejs/plugin-react": "^4.7.0",
     "jsdom": "^26.1.0",
     "vite": "^6.4.4",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "ws": "^8.23.0"
   }
 }
