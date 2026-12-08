@@ -1,7 +1,6 @@
 // The secondary details show this lab's own Verified / In progress mark, read from the same /api/shelf call the Shelf link makes (through the lab-proxy that call
 // reaches the shelf, whose payload lists every demo with its mark). The header is reserved for the consumer view switch. The lab's own /api/shelf has no demos, so there is no mark then.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-vi.stubEnv("VITE_START_VIEW", "details");
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { createApp, startHttpServer } from "../../server/src/app.js";
 import { createHealth } from "../../server/src/health.js";

@@ -30,9 +30,8 @@ import { createSlackBridge } from './slackBridge.js';
 import { createRealTransport } from './slackTransport.js';
 import { RunObsError } from './runObservability.js';
 import { createRunLog, mockRecord, realRecord, reportFailure, safely } from './runObs.js';
-import { buildPresets } from '../../shared/consumerPresets.js';
-import { consumerCase, liveConsumer, mockConsumer } from './consumer.js';
-import { createRecordings } from './recordedConsumer.js';
+import { buildPresets } from '../../shared/presets.js';
+import { namedCase, liveRun, mockRun } from './runData.js';
 
 // Real mode = the shared gateway hop: an agent key from the shared settings file calling a live Privilege door.
 // The environment wins over the file: APL_* variables overlay the parsed file text.
@@ -54,14 +53,14 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 // GET is. /api/health is not listed: its router answers its own 405. A path that is not in the table is a 404, never a 405.
 export const API_ROUTES = {
   '/api/story': ['GET'], '/api/diagram': ['GET'], '/api/info': ['GET'], '/api/jwks': ['GET'], '/api/state': ['GET'], '/api/mode': ['POST'], '/api/gateway-check': ['POST'], '/api/run-observability': ['GET'], '/api/slack': ['GET'], '/api/slack/stub-click': ['POST'],
-  '/api/canonicalize': ['POST'], '/api/evaluate': ['POST'], '/api/token': ['POST'], '/api/clock': ['POST'], '/api/reset': ['POST'], '/api/consumer/run': ['POST'], '/api/recordings/capture': ['POST'], '/api/recordings/clear': ['POST'],
+  '/api/canonicalize': ['POST'], '/api/evaluate': ['POST'], '/api/token': ['POST'], '/api/clock': ['POST'], '/api/reset': ['POST'], '/api/consumer/run': ['POST'],
   '/api/approvals/:ref/decision': ['POST'],
   '/api/policies/:layer': ['PUT'],
   '/api/policies/:layer/reset': ['POST'],
 };
 const METHODS_OF = buildMethodTable(API_ROUTES);
 
-export function createApp({ health = createHealth(), configFile = CONFIG, workspaces = createWorkspaces(), table = MOCK_TABLE, webDist = WEB_DIST, env = process.env, allowedHosts = parseAllowedHosts(env), port = resolvePort(env), runLog = createRunLog(), slackConfig = { state: 'none' }, slackLog = () => {}, slackMakeReal, recordings: injectedRecordings } = {}) {
+export function createApp({ health = createHealth(), configFile = CONFIG, workspaces = createWorkspaces(), table = MOCK_TABLE, webDist = WEB_DIST, env = process.env, allowedHosts = parseAllowedHosts(env), port = resolvePort(env), runLog = createRunLog(), slackConfig = { state: 'none' }, slackLog = () => {}, slackMakeReal } = {}) {
   const app = express();
   app.disable('x-powered-by');
   // Defence in depth: every JSON answer, from any handler and any status, is masked for credential-shaped values and keys before it leaves. The answers that hold only the
@@ -94,28 +93,8 @@ export function createApp({ health = createHealth(), configFile = CONFIG, worksp
   // Rule 19: the server holds the Mock/Real mode. Both are available: mock reads generated tables, live drives the loopback engine.
   // The wire value of source is mock|real; this lab's internal mode is mock|live, and real means live here.
   let current = modeFrom(env);
-  const live = () => current === 'live';
   const toSource = (m) => (m === 'live' ? 'real' : m);
   const toMode = (s) => (s === 'real' ? 'live' : s);
-  const recordings = injectedRecordings || createRecordings({ env, table, mode: () => current,
-    // This optional public host is used only by the fail-closed scrubber; the local engine's .example/.invalid hosts need no secret here.
-    runConfig: { ...JSON.parse(fs.readFileSync(path.resolve(HERE, '../../recordings/recordings.config.json'), 'utf8')),
-      realHosts: realDoorFrom(env) ? [new URL(realDoorFrom(env).origin).hostname] : ['gateway.example'] } });
-  api.post('/recordings/capture', async (req, res) => {
-    const id = ws(req, res); if (!id) return;
-    const r = await recordings.captureFor(id).handle({ method: req.method, body: bodyOf(req) });
-    res.status(r.status).set(r.headers);
-    return res.json(typeof r.body === 'string' ? JSON.parse(r.body) : r.body); // the normal response masker also covers this download
-  });
-  api.post('/recordings/clear', (req, res) => {
-    const id = ws(req, res); if (!id) return;
-    noStore(res);
-    const keys = Object.keys(bodyOf(req));
-    if (keys.some((k) => k !== 'generation')) return res.status(400).json({ error: 'unknown_field' });
-    const r = recordings.startOver(id, bodyOf(req).generation);
-    if (!r.ok) return res.status(r.status || 422).json({ error: 'bad_generation', detail: 'Send the integer captureGeneration returned by the named consumer run.' });
-    return res.json({ ok: true, deleted: r.deleted });
-  });
   // The Slack approval channel (slackBridge.js). `slackConfig` comes ONLY from index.js (the lab's own untracked .env): a test or an embedding that does not pass one gets the
   // in-process stub, so nothing here can reach the real Slack by accident. Real mode switches the channel on, Mock switches it off.
   const slack = createSlackBridge({
@@ -270,45 +249,38 @@ export function createApp({ health = createHealth(), configFile = CONFIG, worksp
   write('post', '/policies/:layer/reset', { op: 'resetPolicy', keys: [], params: (req) => ({ layer: idParam(req, 'layer') }) });
 
   // A named case only. Mock reads a generated step without any write; Live reuses the same engine actions, logs and
-  // Slack observer as the ordinary request builder. No approval is decided or replayed by this route.
+  // Slack observer as the ordinary request builder. No approval is decided or replayed by this route. The transport
+  // name is retained for the existing API contract; its answer is generic run data for Details and the future Console.
   api.post('/consumer/run', async (req, res) => {
     const id = ws(req, res); if (!id) return;
     noStore(res);
     try {
       if (!isObj(req.body) || !Object.keys(req.body).every((k) => ['case', 'mode', 'vertical'].includes(k))) return res.status(400).json({ error: 'unknown_field', detail: 'the body takes only case, mode and vertical' });
-      if (!consumerCase(req.body.case)) return res.status(422).json({ error: 'unknown_case', detail: 'Choose one of the named requests. Typed messages never become tool calls.' });
+      if (!namedCase(req.body.case)) return res.status(422).json({ error: 'unknown_case', detail: 'Choose one of the named requests. Typed messages never become tool calls.' });
       const mode = modeOf(req.body.mode);
       if (!mode || mode !== current) return res.status(409).json({ error: 'mode_changed', detail: 'The mode changed. Choose the named request again in the current mode.' });
       const vertical = verticalOf(req);
       const cast = castFor(req);
-      const r = mode === 'mock' ? mockConsumer({ id: req.body.case, table, vertical }) : liveConsumer({
+      const r = mode === 'mock' ? mockRun({ id: req.body.case, table, vertical, cast }) : liveRun({
         id: req.body.case, workspace: id, cast, presets: new Map(buildPresets(cast).map((p) => [p.id, p])),
         runToken: ({ ws, op, params }) => runAction({ ws, workspaces, vertical, cast, op, params, traceparent: req.headers.traceparent, route: { method: 'POST', url: '/api/token' } }),
         runEvaluate: ({ ws, op, params }) => runAction({ ws, workspaces, vertical, cast, op, params, traceparent: req.headers.traceparent, route: { method: 'POST', url: '/api/evaluate' }, observe: (record) => runLog.live(record) }),
       });
       if (r.error) return res.status(r.status || 400).json({ ok: false, error: r.error, detail: r.detail });
-      let captureGeneration;
       if (mode === 'live') {
-        captureGeneration = recordings.afterLive(id, req.body.case, r, vertical);
-        // Mint does not notify anyone. The consumer has no approval-retry input, so this is a new evaluation,
+        // Mint does not notify anyone. The named run has no approval-retry input, so this is a new evaluation,
         // not an automatic resend/retry of a prior held request (the ordinary Evaluate tab owns those semantics).
         try { await slack.afterAction({ ws: id, vertical, cast, engine: workspaces.peek(id, vertical), retry: false }); } catch (err) { reportFailure('slack-after-action', err); }
         res.set('traceparent', r.traceparent);
       }
-      if (mode === 'mock') {
-        const rec = recordings.replay(req.body.case, vertical);
-        if (rec && rec.outcomeMatch) return res.json({ ok: true, workspace: id, caseId: req.body.case, vertical,
-          hops: rec.hops, text: rec.reply, outcome: r.outcome, result: { ...r.result }, scenarioId: r.scenarioId, step: r.step, recorded: true });
-      }
-      return res.status(r.result?.http || 200).json({ ok: true, workspace: id, vertical, captureGeneration, ...r });
-    } catch (err) { reportFailure('consumer-run', err); return res.status(500).json({ ok: false, error: 'consumer_run_failed', detail: 'The named request could not be read. No tool was run.' }); }
+      return res.status(r.result?.http || 200).json({ ok: true, workspace: id, vertical, ...r });
+    } catch (err) { reportFailure('named-run', err); return res.status(500).json({ ok: false, error: 'named_run_failed', detail: 'The named request could not be read. No tool was run.' }); }
   });
 
   // Reset clears this workspace's engines (requests, grants, receipts, platform state, outbox, audit, the clock) and nothing else.
   api.post('/reset', async (req, res) => {
     const id = ws(req, res); if (!id) return; noStore(res);
     workspaces.reset(id);
-    recordings.clear(id); // raw Live evidence is in memory only; Start over drops it before anything can capture it
     try { await slack.dropWorkspace(id); } catch (err) { reportFailure('slack-reset', err); } // the old buttons are closed: a click on one is stale_payload
     return res.json({ reset: 'ok', workspace: id });
   });

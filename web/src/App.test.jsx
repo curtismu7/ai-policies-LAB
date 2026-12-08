@@ -3,8 +3,6 @@
 import http from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-// These legacy tests drive the details page. Kit tests run without this override and retain the consumer-first default.
-vi.stubEnv("VITE_START_VIEW", "details");
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createApp, startHttpServer } from "../../server/src/app.js";

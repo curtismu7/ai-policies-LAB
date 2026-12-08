@@ -1,5 +1,5 @@
-// One case table shared by the old request builder and the consumer's id-only server adapter.
-import { buildPresets } from "../../shared/consumerPresets.js";
+// One case table shared by the request builder and the named-run server adapter.
+import { buildPresets } from "../../shared/presets.js";
 export { buildPresets };
 
 // Changes one character in the middle of the payload, so the signature no longer verifies.

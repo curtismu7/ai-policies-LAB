@@ -2,7 +2,6 @@
 // server could send in Real (connected, error, a failed post, hostile text), so every chip and every refusal is seen in words.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 // These tests exercise the legacy Evaluate and Approvals panels below Agent + Evidence.
-vi.stubEnv("VITE_START_VIEW", "details");
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createApp, startHttpServer } from "../../server/src/app.js";

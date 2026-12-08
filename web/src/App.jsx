@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { applyFontSize } from "./top-menu/TopMenu";
 import { useShelfUrl } from "./components/ShelfLink";
 import VerifyMark from "./components/VerifyMark";
@@ -19,9 +19,10 @@ import { getJson, postJson, resetWorkspace } from "./api";
 import GatewayHop from "./components/GatewayHop";
 import RunObs from "./components/RunObs";
 import ModeModal from "./mode-modal/ModeModal.jsx";
-import ConsumerViews from "./agent-run/ConsumerViews.jsx";
-import ConsumerRun from "./consumerRun.jsx";
-import { site } from "./site.js";
+import AgentRunLayout from "./agent-run/AgentRunLayout.jsx";
+import ConsoleRun from "./consoleRun.jsx";
+import ShellBar from "./top-menu/ShellBar.jsx";
+import useAutoStory from "./story/useAutoStory.js";
 
 export const TABS = [
   { id: "evaluate", label: "Evaluate" },
@@ -54,10 +55,8 @@ function initialFont() {
 }
 
 const tabFromHash = () => { const h = window.location.hash.replace("#", ""); return TABS.some((t) => t.id === h) ? h : "evaluate"; };
-const LAB_ID = "/ai-policies-lab/";
 
 export default function App() {
-  const navigationRef = useRef(null);
   const [vertical, setVertical] = useState("airlines");
   const [story, setStory] = useState(null);
   const [mode, setModeState] = useState(null);
@@ -67,6 +66,7 @@ export default function App() {
   const [tab, setTab] = useState(tabFromHash());
   const [presenter, setPresenter] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [runHost, setRunHost] = useState(null);
   // Rule 27: where the page's gateway check (the card, in Real) is, so the run panel asks for THAT check's record and never shows an older one.
   const [check, setCheck] = useState({ phase: "checking" });
   const onCheck = useCallback((next) => setCheck(next.phase === "done" ? { phase: "done", runId: typeof next.runId === "string" ? next.runId : null } : { phase: next.phase, reason: next.reason }), []);
@@ -112,9 +112,7 @@ export default function App() {
   };
   const select = (id, scenarioId) => {
     setTab(id);
-    // A lab control opens details through the kit's public interface, never a hidden header button.
-    navigationRef.current?.("details");
-    // A recorded consumer hold opens its own committed scenario, not whichever scenario the visitor last viewed.
+    // A named hold opens its own committed scenario, not whichever scenario the visitor last viewed.
     if (scenarioId && story?.scenarios?.some((s) => s.id === scenarioId)) setScenarioId(scenarioId);
     try { window.history.replaceState(null, "", `#${id}`); } catch { /* ignore */ }
   };
@@ -139,6 +137,17 @@ export default function App() {
     setResetMsg(ok ? "Reset: your workspace's approvals, outbox, audit trail, edited policy and the lab clock are back to the start, and the diagram is back in place." : "Reset failed on the server; the view was reloaded.");
   }, [lab.reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Until the shared Console kit is published, Story's site/full/details targets all name this one Details page.
+  // They are host-interface names, not restored consumer views; switches never clear or re-run the conversation.
+  const auto = useAutoStory({ labId: "aip-details", site: { story: { header: story?.title, lead: story?.intro } }, prompts: runHost?.prompts || [], enabled: !!runHost,
+    api: { view: "details", setView: () => {}, sendPrompt: runHost?.ask, answerHold: runHost?.autoStory?.answerHold,
+      runHops: runHost?.autoStory?.runHops, busy: runHost?.busy || false, held: runHost?.autoStory?.held || false,
+      mode: runHost?.autoStory?.mode, modeKnown: runHost?.autoStory?.modeKnown, open: () => {} } });
+  const onRunHost = useCallback((host) => { setRunHost(host); }, []);
+  const startOver = useCallback((options) => {
+    if (options?.story) auto.demoStory?.onChange("demo");
+    runHost?.clear(options);
+  }, [auto.demoStory?.onChange, runHost?.clear]);
   const shellBar = {
     brand: { mark: "AIP", name: "AI Policies LAB" },
     nav: { items: TABS, current: tab, onSelect: select },
@@ -151,6 +160,7 @@ export default function App() {
     shelfUrl: shelfUrl || undefined,
     help: { onClick: () => setHelpOpen(true), title: "What this lab is, and what is simulated" },
     onReset: reset,
+    demoStory: auto.demoStory,
   };
 
   const ready = story && mode && known;
@@ -191,16 +201,16 @@ export default function App() {
   );
   return (
     <div className={`app${presenter ? " app--presenter" : ""}`}>
+      <ShellBar {...shellBar} />
       {error || lab.error || !ready ? details(null) : (
-        <ConsumerRun story={story} mode={mode} modeKnown={known} liveState={lab.state} onNavigate={select} onRun={lab.reload} resetSignal={resetSignal}>
-          {({ agent, layoutProps, ask, busy, user, autoStory, prompts }) => (
-            <ConsumerViews labId={LAB_ID} site={site} user={user} prompts={prompts} busy={busy} onAsk={ask} navigationRef={navigationRef}
-              shellBar={shellBar} agent={agent} layoutProps={layoutProps} story={autoStory} details={details}
-              overlays={<HelpDialog isOpen={helpOpen} onClose={() => setHelpOpen(false)} sections={HELP_SECTIONS} docsUrl="https://github.com/curtismu7/ai-policies-LAB#readme" />} />
-          )}
-        </ConsumerRun>
+        details(
+          <ConsoleRun story={story} mode={mode} modeKnown={known} liveState={lab.state} onNavigate={select} onRun={lab.reload} onHost={onRunHost} resetSignal={resetSignal}>
+            {({ agent, layoutProps }) => <AgentRunLayout {...layoutProps} onStartOver={startOver} agent={agent} />}
+          </ConsoleRun>,
+        )
       )}
-      {mode === "mock" ? <RecordingStatus recording={recording} /> : null}
+      {auto.bar}
+      <HelpDialog isOpen={helpOpen} onClose={() => setHelpOpen(false)} sections={HELP_SECTIONS} docsUrl="https://github.com/curtismu7/ai-policies-LAB#readme" />
       <ModeModal mode={!known || !mode ? null : mode === "live" ? "real" : "mock"} lines={MODE_LINES} storageKey="aip-mode" />
     </div>
   );

@@ -58,6 +58,13 @@ test('compose default host port and Dockerfile port are allowed ports and agree'
   assert.match(docker, /^USER node$/m);
 });
 
+test('Docker web build and server runtime contain the shared preset table', () => {
+  const docker = here('Dockerfile');
+  assert.match(docker, /^COPY shared shared$/m, 'web imports ../../shared/presets.js, outside the web/ copy');
+  const runtime = docker.slice(docker.indexOf('\nFROM '));
+  assert.match(runtime, /^COPY --from=build \/app\/shared shared$/m, 'server also imports ../../shared/presets.js after the final-stage copy');
+});
+
 test('the container is locked down: read-only fs, no capabilities, no new privileges', () => {
   const compose = here('docker-compose.yml');
   assert.match(compose, /read_only: true/);
