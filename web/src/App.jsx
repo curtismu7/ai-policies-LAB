@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import TopMenu, { applyFontSize } from "./top-menu/TopMenu";
-import ShelfLink from "./components/ShelfLink";
+import { applyFontSize } from "./top-menu/TopMenu";
+import { useShelfUrl } from "./components/ShelfLink";
 import VerifyMark from "./components/VerifyMark";
 import EvaluateTab from "./components/EvaluateTab";
 import PoliciesTab from "./components/PoliciesTab";
@@ -19,6 +19,10 @@ import { getJson, postJson, resetWorkspace } from "./api";
 import GatewayHop from "./components/GatewayHop";
 import RunObs from "./components/RunObs";
 import ModeModal from "./mode-modal/ModeModal.jsx";
+import AgentRunLayout from "./agent-run/AgentRunLayout.jsx";
+import ConsoleRun from "./consoleRun.jsx";
+import ShellBar from "./top-menu/ShellBar.jsx";
+import useAutoStory from "./story/useAutoStory.js";
 
 export const TABS = [
   { id: "evaluate", label: "Evaluate" },
@@ -62,6 +66,7 @@ export default function App() {
   const [tab, setTab] = useState(tabFromHash());
   const [presenter, setPresenter] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [runHost, setRunHost] = useState(null);
   // Rule 27: where the page's gateway check (the card, in Real) is, so the run panel asks for THAT check's record and never shows an older one.
   const [check, setCheck] = useState({ phase: "checking" });
   const onCheck = useCallback((next) => setCheck(next.phase === "done" ? { phase: "done", runId: typeof next.runId === "string" ? next.runId : null } : { phase: next.phase, reason: next.reason }), []);
@@ -82,7 +87,7 @@ export default function App() {
 
   // `known` is true only once the server has said which mode it holds (or a switch succeeded): until then, and when /api/info fails, the modal shows nothing.
   const [known, setKnown] = useState(false);
-  useEffect(() => { getJson("/api/info").then((i) => { setModeState((m) => m || i.mode || i.source); setKnown(true); }, () => setModeState((m) => m || "mock")); }, []);
+  useEffect(() => { getJson("/api/info").then((i) => { setModeState((m) => m || i.mode || (i.source === "real" ? "live" : "mock")); setKnown(true); }, () => setKnown(false)); }, []);
   useEffect(() => {
     let live = true; // a late story for a vertical the visitor has already left is dropped
     getJson(`/api/story?vertical=${encodeURIComponent(vertical)}`).then((j) => { if (live) { setStory(j); setError(null); } }, (e) => { if (live) setError(e.message); });
@@ -102,11 +107,16 @@ export default function App() {
     const r = await postJson("/api/mode", { source: m === "live" ? "real" : "mock" });
     if (!r.ok) { setModeError(r.body?.detail || r.body?.error || `HTTP ${r.status}`); return; }
     if (m === "live" && mode !== "live") setCheck({ phase: "checking" }); // entering Real mounts the gateway card, which runs a new check
+    // The mode change re-runs useLab's loader. Reloading through the old closure here can put the old mode's state back on the page.
     setModeState(r.body?.mode || m); setKnown(true);
-    await lab.reload();
   };
-  const select = (id) => { setTab(id); try { window.history.replaceState(null, "", `#${id}`); } catch { /* ignore */ } };
-
+  const select = (id, scenarioId) => {
+    setTab(id);
+    // A named hold opens its own committed scenario, not whichever scenario the visitor last viewed.
+    if (scenarioId && story?.scenarios?.some((s) => s.id === scenarioId)) setScenarioId(scenarioId);
+    try { window.history.replaceState(null, "", `#${id}`); } catch { /* ignore */ }
+  };
+  const shelfUrl = useShelfUrl();
   useEffect(() => {
     const on = (e) => {
       if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -127,64 +137,80 @@ export default function App() {
     setResetMsg(ok ? "Reset: your workspace's approvals, outbox, audit trail, edited policy and the lab clock are back to the start, and the diagram is back in place." : "Reset failed on the server; the view was reloaded.");
   }, [lab.reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const ready = story && mode;
+  // Until the shared Console kit is published, Story's site/full/details targets all name this one Details page.
+  // They are host-interface names, not restored consumer views; switches never clear or re-run the conversation.
+  const auto = useAutoStory({ labId: "aip-details", site: { story: { header: story?.title, lead: story?.intro } }, prompts: runHost?.prompts || [], enabled: !!runHost,
+    api: { view: "details", setView: () => {}, sendPrompt: runHost?.ask, answerHold: runHost?.autoStory?.answerHold,
+      runHops: runHost?.autoStory?.runHops, busy: runHost?.busy || false, held: runHost?.autoStory?.held || false,
+      mode: runHost?.autoStory?.mode, modeKnown: runHost?.autoStory?.modeKnown, open: () => {} } });
+  const onRunHost = useCallback((host) => { setRunHost(host); }, []);
+  const startOver = useCallback((options) => {
+    if (options?.story) auto.demoStory?.onChange("demo");
+    runHost?.clear(options);
+  }, [auto.demoStory?.onChange, runHost?.clear]);
+  const shellBar = {
+    brand: { mark: "AIP", name: "AI Policies LAB" },
+    nav: { items: TABS, current: tab, onSelect: select },
+    mode: { value: !known || !mode ? null : mode === "live" ? "real" : "mock", onChange: (v) => setMode(v === "real" ? "live" : "mock"), realAvailable: true },
+    vertical: { value: vertical, onChange: setVertical, options: story ? story.verticals : ["airlines"] },
+    theme: { value: theme, onChange: pickTheme },
+    fontSize: { value: fontStep, onChange: setFontStep },
+    present: { active: presenter, onToggle: () => setPresenter((v) => !v) },
+    talkTrack: { active: tab === "talk", onToggle: () => select("talk") },
+    shelfUrl: shelfUrl || undefined,
+    help: { onClick: () => setHelpOpen(true), title: "What this lab is, and what is simulated" },
+    onReset: reset,
+    demoStory: auto.demoStory,
+  };
+
+  const ready = story && mode && known;
   const props = { story, mode, vertical, lab };
+  const details = (slot) => (
+    <main className="page">
+      {modeError && <p className="app-error" role="alert" data-testid="mode-error">{modeError}</p>}
+      <p className="sr-only" role="status" aria-live="polite">{resetMsg}</p>
+      {!presenter && story && <p className="page-intro">{story.intro}</p>}
+      <div id={`panel-${tab}`} className="page-panel">
+        {slot}
+        {slot ? <section className="secondary-tools" aria-label="Lab details">
+          <div className="secondary-tools__body">
+            <div className="lab-verification" title="Open the lab's verification record"><VerifyMark id="ai-policies-lab" /></div>
+            {error || lab.error ? <p className="app-error" role="alert">Could not load the lab ({error || lab.error}). Is the server running?</p> : !ready ? <p className="muted">Loading...</p> : (
+          <>
+            {mode === "live" && <GatewayHop onCheck={onCheck} />}
+            {presenter && tab !== "talk" && (
+              <aside className="presenter-say" data-testid="presenter-say" aria-label="Talk track">
+                {story.talkTrack.filter((t) => (PRESENTER_TALK[tab] || []).includes(t.id)).map((t) => <p key={t.id}><strong>{t.title}.</strong> {t.say}</p>)}
+              </aside>
+            )}
+            {tab === "evaluate" && <EvaluateTab {...props} ev={ev} scenarioId={scenarioId} setScenarioId={setScenarioId} step={step} setStep={setStep} />}
+            {tab === "policies" && <PoliciesTab {...props} />}
+            {tab === "approvals" && <ApprovalsTab {...props} ev={ev} />}
+            {tab === "where" && <WhereTab {...props} ev={ev} presets={presets} />}
+            {tab === "closed" && <FailClosedTab {...props} ev={ev} presets={presets} />}
+            {tab === "diagram" && <DiagramTab vertical={vertical} resetSignal={resetSignal} last={lab.last} />}
+            {tab === "talk" && <TalkTrack talk={story.talkTrack} />}
+            {mode === "live" && WORKING_TABS.includes(tab) && <LastAction last={lab.last} />}
+            {WORKING_TABS.includes(tab) && <RunObs source={mode === "live" ? "real" : "mock"} vertical={vertical} scenarioId={lab.scenario?.id} check={check} />}
+          </>
+            )}
+          </div>
+        </section> : null}
+      </div>
+    </main>
+  );
   return (
     <div className={`app${presenter ? " app--presenter" : ""}`}>
-      <header className="shell-bar">
-        <span className="shell-brand">
-          <span className="shell-logo" aria-hidden="true">AIP</span>
-          <h1>AI Policies LAB</h1>
-          <span className={`shell-badge${mode === "live" ? " shell-badge--real" : ""}`} data-testid="mode"
-            title={mode === "live" ? "Live: the local engine, loopback" : mode === "mock" ? "Mock: tables" : undefined}>{mode === "live" ? "Live" : mode === "mock" ? "Mock" : "..."}</span>
-        </span>
-        <nav className="shell-nav" aria-label="Lab sections">
-          {TABS.map((t) => (
-            <a key={t.id} href={`#${t.id}`} aria-current={tab === t.id ? "page" : undefined}
-              onClick={(e) => { e.preventDefault(); select(t.id); }}>{t.label}</a>
-          ))}
-        </nav>
-        <TopMenu
-          mode={{ value: mode === "live" ? "real" : "mock", onChange: (v) => setMode(v === "real" ? "live" : "mock"), realAvailable: true }}
-          vertical={{ value: vertical, onChange: setVertical, options: story ? story.verticals : ["airlines"] }}
-          theme={{ value: theme, onChange: pickTheme }}
-          fontSize={{ value: fontStep, onChange: setFontStep }}
-          present={{ active: presenter, onToggle: () => setPresenter((v) => !v) }}
-          talkTrack={{ active: tab === "talk", onToggle: () => select("talk") }}
-          help={{ onClick: () => setHelpOpen(true), title: "What this lab is, and what is simulated" }}
-          onReset={reset}
-        >
-          <ShelfLink />
-          <VerifyMark id="ai-policies-lab" />
-        </TopMenu>
-      </header>
-      <main className="page">
-        {modeError && <p className="app-error" role="alert" data-testid="mode-error">{modeError}</p>}
-        <p className="sr-only" role="status" aria-live="polite">{resetMsg}</p>
-        {!presenter && story && <p className="page-intro">{story.intro}</p>}
-        {mode === "live" && <GatewayHop onCheck={onCheck} />}
-        <div id={`panel-${tab}`} className="page-panel">
-          {error || lab.error ? <p className="app-error" role="alert">Could not load the lab ({error || lab.error}). Is the server running?</p> : !ready ? <p className="muted">Loading...</p> : (
-            <>
-              {presenter && tab !== "talk" && (
-                <aside className="presenter-say" data-testid="presenter-say" aria-label="Talk track">
-                  {story.talkTrack.filter((t) => (PRESENTER_TALK[tab] || []).includes(t.id)).map((t) => <p key={t.id}><strong>{t.title}.</strong> {t.say}</p>)}
-                </aside>
-              )}
-              {tab === "evaluate" && <EvaluateTab {...props} ev={ev} scenarioId={scenarioId} setScenarioId={setScenarioId} step={step} setStep={setStep} />}
-              {tab === "policies" && <PoliciesTab {...props} />}
-              {tab === "approvals" && <ApprovalsTab {...props} ev={ev} />}
-              {tab === "where" && <WhereTab {...props} ev={ev} presets={presets} />}
-              {tab === "closed" && <FailClosedTab {...props} ev={ev} presets={presets} />}
-              {tab === "diagram" && <DiagramTab vertical={vertical} resetSignal={resetSignal} last={lab.last} />}
-              {tab === "talk" && <TalkTrack talk={story.talkTrack} />}
-              <HelpDialog isOpen={helpOpen} onClose={() => setHelpOpen(false)} sections={HELP_SECTIONS} docsUrl="https://github.com/curtismu7/ai-policies-LAB#readme" />
-              {mode === "live" && WORKING_TABS.includes(tab) && <LastAction last={lab.last} />}
-              {WORKING_TABS.includes(tab) && <RunObs source={mode === "live" ? "real" : "mock"} vertical={vertical} scenarioId={lab.scenario?.id} check={check} />}
-            </>
-          )}
-        </div>
-      </main>
+      <ShellBar {...shellBar} />
+      {error || lab.error || !ready ? details(null) : (
+        details(
+          <ConsoleRun story={story} mode={mode} modeKnown={known} liveState={lab.state} onNavigate={select} onRun={lab.reload} onHost={onRunHost} resetSignal={resetSignal}>
+            {({ agent, layoutProps }) => <AgentRunLayout {...layoutProps} onStartOver={startOver} agent={agent} />}
+          </ConsoleRun>,
+        )
+      )}
+      {auto.bar}
+      <HelpDialog isOpen={helpOpen} onClose={() => setHelpOpen(false)} sections={HELP_SECTIONS} docsUrl="https://github.com/curtismu7/ai-policies-LAB#readme" />
       <ModeModal mode={!known || !mode ? null : mode === "live" ? "real" : "mock"} lines={MODE_LINES} storageKey="aip-mode" />
     </div>
   );

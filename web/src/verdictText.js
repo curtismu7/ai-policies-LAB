@@ -118,6 +118,7 @@ export const VERDICT_TEXT = {
   hold_without_approval: E("A rule asks for this call to be held but names no approval, so nobody could ever lift the hold. A hold that nobody can lift is a denial.", "Add an approval to that rule on the Policies tab."),
   hold_for_approval: E("A rule asks for a person to approve this call before it goes ahead. Nothing is kept waiting: the call was refused now, with a reference and an expiry.", "Have an approver sign the request on the Approvals tab, then make the same call again.",
     (t, d) => (many(d) ? `It needs ${d.approval.approvers} approvers, not one.` : "")),
+  approval_reference_required: E("An approved matching request exists, but this consumer run did not use it or consume it implicitly.", "Open Approvals, offer the reference on the Evaluate tab, then explicitly run the same call with that reference."),
   approval_unknown: E("The approval reference is not one this workspace issued.", "Use a reference from a hold in this workspace (like apr-0001), or call without one."),
   approval_other_requester: E("The approval was given for a different person.", REAPPROVE),
   approval_other_call: E("The approval was given for a different tool or a different call. An approval for one exact call does not cover changed arguments.", REAPPROVE),

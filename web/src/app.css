@@ -3,21 +3,17 @@
 /* No side padding or width cap here: the body already has the 16px gutter, so the shell bar (-16px) runs edge to edge and .page centres the content. */
 .app { padding: 0 0 32px; }
 html { font-size: var(--fs, 16px); }
-/* Shell bar (STANDALONE-UI-PATTERNS.md section 1): Core Dark in both themes, Ping Red gradient rule, full-bleed (the -16px cancels the body gutter).
-   Seven sections: the pills stay on one row while it fits (the TopMenu wraps below first) and wrap onto more rows only when the nav itself is narrower, never a sideways scroll; at 600px the nav takes its own full row. position: relative anchors the TopMenu sign-in slot. */
-.shell-bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0 -16px; padding: 10px 20px;
-  background: var(--box-dark); color: var(--on-box); border-bottom: 3px solid transparent; border-image: var(--accent-gradient) 1; }
-.shell-bar h1 { margin: 0; color: var(--on-box); font-size: 18px; }
-.shell-brand  { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.02em; }
-.shell-logo { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 4px; border-radius: 6px; background: var(--accent-gradient); color: var(--on-accent); font: 800 12px var(--font-mono); }
-.shell-badge { padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; background: var(--accent-gradient); color: var(--on-accent); font: 700 12px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
-.shell-badge--real { background: var(--surface-2); color: var(--status-warn); border-color: var(--status-warn); }
-.shell-nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto; } /* one row of pills while it fits; when the bar is full the TopMenu wraps below, not the nav */
-.shell-nav a { padding: 5px 12px; border-radius: 999px; border: 1px solid transparent; color: var(--on-box); text-decoration: none; font-size: 14px; font-weight: 500; white-space: nowrap; }
-.shell-nav a:hover { border-color: var(--on-box); }
-.shell-nav a[aria-current="page"] { background: var(--accent-gradient); color: var(--on-accent); font-weight: 600; }
-.shell-bar .shell-right { margin-left: auto; } /* TopMenu renders .top-menu.shell-right; its own layout stays */
-@media (max-width: 600px) { .shell-bar { gap: 10px; padding: 10px 16px; } .shell-nav { order: 3; flex-basis: 100%; } }
+/* The shared ShellBar owns the header, including its compact sheet, palette and focus treatment.
+   Only the lab-owned verification badge on secondary pages is positioned here. */
+.lab-verification { display: flex; justify-content: flex-end; margin-top: 8px; }
+/* Rendered normalization for the frozen pre-wave-5 snapshot, never a canonical-byte edit.
+   The vendored raw 12px, italic and 6px stripe declarations remain disclosed advisory drift. */
+.app > .page .ro *,
+.app > .page .obs > .ro-muted { font-size: max(1em, 0.8125rem); font-style: normal; }
+.app > .page .ro h2 { font-size: 1.375rem; }
+.app > .page .ro-lead { font-size: 1.125rem; }
+.app > .page .ro-lane,
+.app > .page .ro-row > td { border-left-width: 1px; }
 /* Page frame (section 3): one centred 1100px column. */
 .page { max-width: 1600px; margin: 0 auto; padding: 4px 24px 32px; }
 .page-intro { margin: 12px 0 0; max-width: 78ch; color: var(--text-body); font-size: 14px; line-height: 1.5; }
@@ -178,3 +174,8 @@ code { overflow-wrap: anywhere; }
 .slackmsg[data-state="failed"] { border-color: var(--danger-text); }
 .slackmsg__body { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.875rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .slackpanel .tag, .slackpanel .tbl, .slackpanel .muted, .slackpanel .field-error { font-size: 0.8125rem; } /* the type floor: this panel's chips and notes are never below 13px */
+
+/* Pre-wave-5 rendered normalization; the raw declarations above stay visible as T5/S1 advisory drift. */
+.chip, .step-num, .tag, .check__word, .check__code, .check__more,
+.lab-verification .verify__badge, .lab-verification .verify__note, .lab-verification .verify__local { font-size: 0.8125rem; }
+.tbl td[data-state] { border-left-width: 1px; }

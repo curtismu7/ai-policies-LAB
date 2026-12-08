@@ -349,6 +349,8 @@ export class Engine {
           const problem = this.grantProblem(a, ctx2, rule);
           if (problem) return deny(problem[0], `${problem[1]} (nothing new was opened: call again without the reference to start a new request)`, { ...detail, approval: a.ref });
           c.grant = a;
+        } else if (inp.explicitApprovalOnly && this.approvals.some((a) => a.status === 'approved' && !this.grantProblem(a, ctx2, rule))) {
+          return deny('approval_reference_required', 'an approved matching grant already exists, but this consumer run never retries a held call or consumes an approval implicitly. Open Approvals, then explicitly retry from Evaluate with the exact reference.', detail);
         } else {
           c.grant = this.approvals.find((a) => a.status === 'approved' && !this.grantProblem(a, ctx2, rule)) || null;
         }

@@ -14,29 +14,54 @@ const LAYER_LABEL = {
   other: 'the gateway refused (see its own words below)',
 };
 
-export default function PrivilegeCheck({ apiBase = '', title = 'Privilege gateway', primaryRetry = false, onResult }) {
+export default function PrivilegeCheck({ apiBase = '', title = 'Privilege gateway', primaryRetry = false, onResult, headers, skipInMock = false }) {
   const [state, setState] = useState({ phase: 'idle' });
-  // onResult is read through a ref so a new callback each render never re-runs the check.
+  // onResult and headers are read through refs so a new callback or object each render never re-runs the check.
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
+  const headersRef = useRef(headers);
+  headersRef.current = headers;
+  // Extra request headers the lab wants on both calls (a per-tab token, say). A function is read at call time, so a value
+  // that appears after mount (an arm token) is picked up by the next check. A throwing function adds nothing.
+  const extraHeaders = () => {
+    try {
+      const h = typeof headersRef.current === 'function' ? headersRef.current() : headersRef.current;
+      if (!h || typeof h !== 'object' || Object.getPrototypeOf(h) !== Object.prototype) return {};
+      // content-type and accept are the card's own, whatever the case the lab spells them in.
+      return Object.fromEntries(Object.entries(h).filter(([k]) => !['content-type', 'accept'].includes(k.toLowerCase())));
+    } catch { return {}; }
+  };
 
   // One completed check: show it, and hand the lab the same object (a throwing callback never changes the card).
   const settle = useCallback((next) => {
     setState(next);
-    try { onResultRef.current?.(next); } catch { /* the lab's callback is its own business */ }
+    const { hidden, ...result } = next; // 'hidden' is the card's own business, not part of what the lab hears
+    try { onResultRef.current?.(result); } catch { /* the lab's callback is its own business */ }
   }, []);
 
   const refresh = useCallback(async () => {
     setState({ phase: 'checking' });
     try {
-      const info = await fetch(`${apiBase}/api/info`, { headers: { accept: 'application/json' } }).then((r) => r.json());
+      const info = await fetch(`${apiBase}/api/info`, { headers: { ...extraHeaders(), accept: 'application/json' } }).then((r) => r.json());
+      // A lab whose /api/info says nothing about Real has no Real run mode: there is nothing for this card to show.
+      // The lab's onResult still hears about it, but the card renders nothing.
+      if (info.realAvailable === undefined) {
+        settle({ phase: 'not-configured', reason: info.realReason || info.realHowTo || 'Real is not available here.', hidden: true });
+        return;
+      }
       if (!info.realAvailable) {
-        settle({ phase: 'not-configured', reason: info.realReason || info.realHowTo || 'Real is not configured.' });
+        settle({ phase: 'not-configured', reason: info.realReason || info.realHowTo || 'Real is not available here.' });
+        return;
+      }
+      // Opt-in (skipInMock): a lab whose /api/gateway-check refuses in Mock, and which shows this card there, asks the card not
+      // to make a call that can only fail. Off by default, because in some labs `source` is the auth mode and the check runs in any mode.
+      if (skipInMock && info.source === 'mock') {
+        settle({ phase: 'mock', reason: 'Mock mode: no gateway call is made. Switch to Real, then run the check.' });
         return;
       }
       const res = await fetch(`${apiBase}/api/gateway-check`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        headers: { ...extraHeaders(), 'content-type': 'application/json', accept: 'application/json' },
         body: '{}',
       });
       if (!res.ok) {
@@ -52,6 +77,8 @@ export default function PrivilegeCheck({ apiBase = '', title = 'Privilege gatewa
   }, [apiBase, settle]);
 
   useEffect(() => { refresh(); }, [refresh]);
+
+  if (state.hidden) return null;
 
   return (
     <section className="pcard" data-testid="privilege-check" aria-label={title}>
@@ -69,6 +96,10 @@ export default function PrivilegeCheck({ apiBase = '', title = 'Privilege gatewa
       </header>
 
       {state.phase === 'checking' && <p className="pcard__note">Calling the live gateway door…</p>}
+
+      {state.phase === 'mock' && (
+        <p className="pcard__note pcard__note--honest">{state.reason}</p>
+      )}
 
       {state.phase === 'not-configured' && (
         <p className="pcard__note pcard__note--honest">{state.reason}</p>
@@ -117,7 +148,7 @@ export default function PrivilegeCheck({ apiBase = '', title = 'Privilege gatewa
             </div>
           )}
 
-          <p className="pcard__how">Real mode here = one live call through the PingOne Privilege gateway with an agent access key from the shared settings file. The key is write-only and never shown.</p>
+          <p className="pcard__how">Real mode here = one live call through the PingOne Privilege gateway with the lab's agent access key. The key is write-only and never shown.</p>
         </>
       )}
     </section>

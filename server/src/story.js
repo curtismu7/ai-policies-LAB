@@ -5,6 +5,7 @@ import { ADVANCE_MAX_MIN, LIMITS, STAGES, STAGE_TITLE } from './engine.js';
 import { AUTH_LEVELS, CHANNELS, FINDINGS, SURFACE_LABEL } from './catalog.js';
 import { LIMITS as CANON_LIMITS } from './canon.js';
 import { canonicalExamples, scenarioList } from './scenarios.js';
+import { discovery } from './runData.js';
 
 export const rawStory = () => ({ title: TITLE, intro: INTRO, banner: BANNER, claims: CLAIMS, talkTrack: TALK_TRACK, why: WHY });
 
@@ -18,7 +19,7 @@ export function buildStory(cast, vertical) {
     stages: STAGES.map((id) => ({ id, title: STAGE_TITLE[id] })), editableFields: EDITABLE_FIELDS, authLevels: AUTH_LEVELS, channels: CHANNELS, findings: FINDINGS, surfaces: SURFACE_LABEL,
     canonicalExamples: canonicalExamples(cast),
     scenarios: scenarioList(cast).map((sc) => ({ id: sc.id, title: sc.title, say: sc.say })),
-    talkTrack: s.talkTrack, cast, vertical, verticals: Object.keys(VERTICALS),
+    talkTrack: s.talkTrack, cast, vertical, verticals: Object.keys(VERTICALS), prompts: discovery(cast),
   };
 }
 

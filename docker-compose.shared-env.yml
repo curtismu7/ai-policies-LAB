@@ -1,0 +1,14 @@
+# Optional gateway overlay: mount the owner's shared settings file read-only without copying every key into the environment.
+#   docker compose -f docker-compose.yml -f docker-compose.shared-env.yml up --build -d
+# The file must exist. Compose refuses a missing path and never creates or writes it.
+services:
+  ai-policies-lab:
+    environment:
+      STANDALONE_ENV: /settings/standalone.env
+    volumes:
+      - type: bind
+        source: ${STANDALONE_ENV:-${HOME}/Development/.env}
+        target: /settings/standalone.env
+        read_only: true
+        bind:
+          create_host_path: false

@@ -17,6 +17,10 @@ const OPAQUE_SHAPE = {
   traceid: (v) => isHex(v, 32),
   traceparent: (v) => typeof v === 'string' && /^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/.test(v),
   labtoken: (v, path) => path === 'result.labToken' && typeof v === 'string' && v.length <= 4096 && /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(v),
+  // One run's own lab-minted teaching token, visible on that exact mint hop only. A visitor cannot choose this path;
+  // the same key anywhere else, including the evaluation request that uses the token, stays masked.
+  access_token: (v, path) => path === 'hops.1.response.body.access_token' && typeof v === 'string' && v.length <= 4096 && /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(v),
+  locallabtoken: (_v, path) => path === 'hops.1.localLabToken',
 };
 // The Real "What Privilege did" trace shows the session id the gateway issued, shortened by the hop (gatewayReal.js: the first 8 characters and "… (shortened)"). The masker reads
 // the header name Mcp-Session-Id as a credential name, so it would mask that line. ONE member is left alone: the mcp-session-id header of a trace request or response

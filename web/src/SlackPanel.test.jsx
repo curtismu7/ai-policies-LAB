@@ -1,6 +1,7 @@
 // The Slack approval channel on the Approvals tab: driven against the real Express app (the in-process stub, no outbound call), plus the panel alone with answers the
 // server could send in Real (connected, error, a failed post, hostile text), so every chip and every refusal is seen in words.
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+// These tests exercise the legacy Evaluate and Approvals panels below Agent + Evidence.
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createApp, startHttpServer } from "../../server/src/app.js";
@@ -34,7 +35,7 @@ beforeEach(async () => {
   await realFetch(`${base}/api/mode`, { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ source: "mock" }) });
 });
 const T = { timeout: 20000 };
-const tab = (name) => userEvent.click(within(screen.getByRole("navigation", { name: "Lab sections" })).getByRole("link", { name }));
+const tab = async (name) => userEvent.click(within(await screen.findByRole("navigation", { name: "Lab sections" })).getByRole("link", { name }));
 const asJson = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 const lab = { last: null, state: { counts: { approvals: 0 } }, reload: async () => {} };
 
@@ -50,8 +51,8 @@ describe("the Slack channel in the app", () => {
 
   it("Real with the stub: a held call appears as a Slack message; a stranger's click is refused in words; a mapped approver's click decides it and the retry proceeds", async () => {
     render(<App />); await screen.findByTestId("scenario-four-layers", {}, T);
-    await userEvent.selectOptions(screen.getByTestId("mode-select"), "real");
-    await waitFor(() => expect(screen.getByTestId("mode")).toHaveTextContent(/^Live$/));
+    await userEvent.click(screen.getByTestId("mode-real"));
+    await waitFor(() => expect(screen.getByTestId("mode-seg")).toHaveTextContent("Real"));
     await screen.findByTestId("run-hold", {}, T);
     await userEvent.click(screen.getByTestId("run-hold"));
     await waitFor(() => expect(screen.getByTestId("decision")).toBeInTheDocument(), T);

@@ -15,6 +15,15 @@ describe("vendored diagram-kit", () => {
     const pins = text.split("\n").filter((l) => l && !l.startsWith("#")).map((l) => l.split(/\s+/));
     expect(pins.map(([, f]) => f).sort()).toEqual(["DiagramKit.jsx", "DiagramKit.test.jsx", "diagram-kit.css", "diagramKit.js", "diagramKit.test.js"]);
     for (const [h, f] of pins) expect(createHash("sha256").update(fs.readFileSync(path.join(dir, f))).digest("hex"), f).toBe(h);
-    expect(fs.readdirSync(dir).sort()).toEqual(["DiagramKit.jsx", "DiagramKit.test.jsx", "diagram-kit.css", "diagram-kit.sha256", "diagramKit.js", "diagramKit.test.js"]);
+    expect(fs.readdirSync(dir).sort()).toEqual(["DiagramKit.jsx", "DiagramKit.test.jsx", "README.md", "animation", "controls", "diagram-kit.css", "diagram-kit.sha256", "diagramKit.js", "diagramKit.test.js"]);
+    for (const part of ["animation", "controls"]) {
+      const subdir = path.join(dir, part);
+      const pinFile = path.join(subdir, `${part}.sha256`);
+      for (const line of fs.readFileSync(pinFile, "utf8").split("\n")) {
+        if (!line || line.startsWith("#")) continue;
+        const [hash, file] = line.split(/\s+/);
+        expect(createHash("sha256").update(fs.readFileSync(path.join(subdir, file))).digest("hex"), `${part}/${file}`).toBe(hash);
+      }
+    }
   });
 });

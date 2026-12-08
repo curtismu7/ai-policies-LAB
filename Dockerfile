@@ -7,6 +7,7 @@ COPY web/package.json web/
 COPY server/package.json server/
 RUN npm ci
 COPY web web
+COPY shared shared
 RUN npm run build -w web
 
 FROM node:26-alpine
@@ -19,6 +20,7 @@ RUN npm ci --omit=dev -w server && npm cache clean --force
 COPY server/src server/src
 COPY server/diagrams server/diagrams
 COPY --from=build /app/web/dist web/dist
+COPY --from=build /app/shared shared
 USER node
 EXPOSE 7500
 # Inside the container the server must listen on all interfaces, so AIPLAB_BIND is set here on purpose.
